@@ -19,5 +19,5 @@ if git diff --quiet -- docs/index.html; then
     exit 0
 fi
 git add -- docs/index.html
-git commit -m "Refresh public PQ-Orbit snapshot" -- docs/index.html
+git commit -m "Refresh public pq-orbit snapshot" -- docs/index.html
 git push origin main

@@ -178,7 +178,7 @@ def merge_plan(legacy, compound, allow_upgrade):
 
 def combine(pools, *, budget_eth=None, batch_pct=None):
     """Apply one ordinary budget OR a share of feasible fork-time source ETH."""
-    require((budget_eth is None) != (batch_pct is None), "Choose one merge mechanism")
+    require((budget_eth is None) != (batch_pct is None), "Choose one consolidation mechanism")
     at_fork = batch_pct is not None
     if at_fork:
         require(0 <= batch_pct <= 100, "Invalid fork participation")
