@@ -283,7 +283,8 @@ summary{cursor:pointer;font-size:1rem;font-weight:540}summary::marker{color:var(
 .stat .row span,.help{text-decoration:underline dotted #547782;text-underline-offset:4px}
 .stat:is(:hover,:focus-visible) .row,.help:is(:hover,:focus-visible){color:var(--mint)}
 .help{cursor:help}
-#hint{position:fixed;z-index:5;pointer-events:none;width:min(340px,calc(100vw - 24px));background:#173340;color:#edfbff;border:1px solid #41606a;border-radius:10px;padding:12px 14px;font-size:.9375rem;box-shadow:0 10px 24px #01091299}
+#hint{position:fixed;z-index:5;pointer-events:none;width:min(340px,calc(100vw - 24px));background:#173340;color:#edfbff;border:1px solid #41606a;border-radius:10px;padding:12px 14px;font-size:.9375rem;box-shadow:0 10px 24px #01091299;white-space:pre-line;overflow-wrap:anywhere}
+#hint strong{display:block;font-weight:650;margin-bottom:4px}
 @media(max-width:980px){.hero{flex-direction:column;gap:8px}#stamp{margin:0}}
 @media(max-width:690px){.stat{padding-inline:12px 6px}}
 @media(max-width:365px){.stat .unit{margin-left:3px}}
@@ -672,6 +673,7 @@ function drawRing(){
    '<svg class="eth"><use href="#eth"/></svg><strong>'+eth(model.eth)+'</strong><small>Core ETH</small>';
  };
 }
+const seatCount=n=>n>0&&n<1?'<1':fmt(n);
 function legend(){
  $('legend').innerHTML='<div class="label"><span>Allocator</span><span>Core ETH share</span></div>'+groups.map((g,i)=>
   '<button aria-pressed="false" style="--c:'+g.color+'"><span class="key"><i class="dot"></i><span>'+safe(g.name)+'</span></span><b>'+pct(g.weight)+'</b></button>').join('');
@@ -692,12 +694,19 @@ function legend(){
   const g=groups[i],amount=g.weight*model.eth;
   const inferred=g.rows.reduce((n,r)=>n+(r.inferred||0),0)/model.tied;
   const seats=g.rows.reduce((n,r)=>n+r.seats,0)/model.tied;
-  const count=Number.isInteger(seats)?fmt(seats):'≈'+fmt(seats);
-  const ids=new Set(g.rows.map(r=>r.id));
-  const snapshot=current.models.snapshot;
-  const prior=snapshot.allocator.filter(r=>ids.has(r.id)).reduce((n,r)=>n+r.seats,0)/snapshot.tied;
-  const comparison=scenario==='snapshot'?'':' The snapshot has '+fmt(prior)+' seats for this group.';
-  b.dataset.help=g.name+' · '+fmt(amount)+' core ETH · '+count+' expected '+(seats===1?'seat':'seats')+'.'+comparison+(inferred?' '+pct(inferred/amount,1)+' of this share is estimated.':'');
+  const projected=scenario!=='snapshot';
+  const lines=[(projected?'Projected core stake: ':'Core stake: ')+fmt(amount)+' ETH',
+   'Expected core seats: '+seatCount(seats)];
+  if(projected){
+   const ids=new Set(g.rows.map(r=>r.id));
+   const snapshot=current.models.snapshot;
+   const prior=snapshot.allocator.filter(r=>ids.has(r.id)).reduce((n,r)=>n+r.seats,0)/snapshot.tied;
+   const count=seatCount(prior);
+   lines.push('With snapshot balances: '+count+(count==='1'||count==='<1'?' seat':' seats'));
+  }
+  if(inferred)lines.push(pct(inferred/amount,1)+' of this share is estimated.');
+  b.dataset.helpTitle=g.name;
+  b.dataset.help=lines.join('\n');
   b.onmouseenter=b.onfocus=()=>highlight(i);b.onmouseleave=b.onblur=()=>highlight(pinned);
   b.onclick=()=>toggle(i);
  });
@@ -763,6 +772,11 @@ function showHint(b){
  if(!b?.dataset.help)return;
  hideHint();anchor=b;
  hint.textContent=b.dataset.help;
+ if(b.dataset.helpTitle){
+  const title=document.createElement('strong');
+  title.textContent=b.dataset.helpTitle;
+  hint.prepend(title);
+ }
  hint.hidden=false;
  b.setAttribute('aria-describedby','hint');
  const r=b.getBoundingClientRect(),w=hint.offsetWidth,h=hint.offsetHeight;
