@@ -513,7 +513,7 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <p>Each group gets a share of the allowance proportional to its eligible stake. The model groups validators by withdrawal address, operator and allocator. It assumes permission to consolidate within each group. Total stake and unlabelled balances stay fixed.</p></details>
 <details><summary>How do mass consolidations work?</summary>
 <p id="forkMethod"></p>
-<p>Under the EIP-8558 proposal, validators request mass consolidations through PQ registration. Izar processes them before choosing the first core, without using the regular consolidation allowance. Pending requests in the regular queue keep their place.</p>
+<p>Under the EIP-8558 proposal, eligible validators across Ethereum can request mass consolidations through PQ registration, even if they never join the core. Izar processes them before choosing the first core, without using the regular consolidation allowance. Pending requests in the regular queue keep their place.</p>
 <p>After regular consolidations, the model checks how much ETH can still move into existing compounding validators under the 8,192 ETH cap. The percentage applies separately to each group sharing a withdrawal address, operator and allocator. The receiver’s existing balance doesn’t count.</p>
 <p>For example, combining four 2,048 ETH validators moves 6,144 ETH. With the 50% option, the group has a budget of 3,072 ETH. Only one 2,048 ETH balance fits because each source must transfer its entire balance.</p>
 <p>At 100%, every consolidation in the model’s plan goes through. Actual participation is unknown. The simulation assumes receivers register first and all registrations are finalized in time.</p>
@@ -841,9 +841,9 @@ function render(){
   const atFork=key=>current.models['8192-'+start+'-'+key+'-'+scenario+'-'+horizon].batch;
   const possible=atFork(100),half=atFork(50),remaining=model.validators+model.batch.sources;
   const total=volume(possible.potential)+' ETH';
-  $('batchHelp').dataset.help='The percentages apply to the '+total+' that can still move into compatible validators after regular consolidations. They don’t predict who will opt in.';
+  $('batchHelp').dataset.help='At Izar, eligible validators across Ethereum could combine their balances in one batch before the first core is chosen. The percentages apply to the '+total+' the model estimates could be transferred in that batch.';
   document.querySelector('[data-batch="50"]').dataset.help='At Izar, consolidate up to half of the '+total+' that can still move. Here, '+fmt(half.sources)+' validators transfer '+volume(half.eth)+' ETH.';
-  document.querySelector('[data-batch="100"]').dataset.help='At 100%, '+fmt(possible.sources)+' of the '+fmt(remaining)+' validators left before Izar transfer their balances. That moves the full '+total+'.';
+  document.querySelector('[data-batch="100"]').dataset.help='100% means every transfer the model allows. Here, '+fmt(possible.sources)+' of '+fmt(remaining)+' validators transfer a total of '+total+'.';
   $('flows').innerHTML='<span>Before Izar</span><b>'+volume(model.moved)+' ETH</b><br><span>At Izar</span><b>'+volume(model.batch.eth)+' ETH</b>';
   $('flows').dataset.help=fmt(model.before)+' ETH moved under the 2,048 cap and '+volume(model.after.eth)+' ETH under the higher cap before I*. At I*, '+fmt(model.batch.sources)+' validators move '+volume(model.batch.eth)+' ETH. The same ETH can move in both stages.';
  }
