@@ -345,7 +345,7 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <div>
 <div class="field">Consolidation pace</div>
 <div class="choices" role="group" aria-label="Consolidation case">
-<button data-case="snapshot" aria-pressed="true" data-help="What would the core look like with the balances in this snapshot? We assume no more validators merge.">Observed</button>
+<button data-case="snapshot" aria-pressed="true" data-help="What would the core look like with the balances in this snapshot? This scenario assumes no further mergers.">Observed</button>
 <button data-case="base" aria-pressed="false">Base</button>
 <button data-case="optimistic" aria-pressed="false">Optimistic</button>
 </div></div>
@@ -407,19 +407,19 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <article>
 <p id="tie"></p>
 <details><summary>How does a validator get in?</summary>
-<p>We rank active validators by effective balance, the ETH that counts toward a vote. We assume everyone registers and qualifies because the data doesn’t flag exits or slashings.</p>
-<p>We average over possible draws at the cutoff. The real draw could differ. This shows the first core. Later, existing members have priority and entry is limited.</p></details>
+<p>PQ-Orbit ranks eligible validators by effective balance, the ETH that counts toward a vote. The simulation assumes all active validators register and qualify because the data doesn’t flag exits or slashings.</p>
+<p>For the first core, the simulation averages over possible draws among validators tied at the cutoff. The actual draw could differ. In later epochs, PQ-Orbit gives existing members priority and limits new entries.</p></details>
 <details><summary>How do the projections work?</summary>
 <p id="caseMethod"></p>
 <p>Until the cap rises, 0x01 validators merge up to 2,048 ETH. With the higher cap, existing compounding validators can also merge. Through the regular queue, combining four 2,048 ETH validators uses 6,144 ETH of churn. One validator keeps its balance and receives the other three.</p>
-<p>We split each allowance by eligible stake. Whole validators must share a withdrawal address, operator and allocator. We assume permission to merge and hold total stake and unlabelled balances fixed.</p></details>
+<p>Each group gets a share of the allowance proportional to its eligible stake. The model assumes permission to merge whole validators that share a withdrawal address, operator and allocator. Total stake and unlabelled balances stay fixed.</p></details>
 <details><summary>How do mass consolidations work?</summary>
 <p id="forkMethod"></p>
-<p>We follow the EIP-8558 draft. Validators request mass consolidations through PQ registration. Izar processes them before choosing the first core, without using the regular consolidation allowance. Pending requests in the regular queue keep their place.</p>
-<p>The percentage applies to each group’s remaining eligible ETH. We assume each compounding target registers first and all registrations are finalized in time. Only whole validators can move, so the actual share may be smaller.</p>
-<p>Volumes count transfers. ETH that moves before the fork can move again at I*. We skip queue delays, invalid registrations and exits.</p></details>
+<p>Under the EIP-8558 proposal, validators request mass consolidations through PQ registration. Izar processes them before choosing the first core, without using the regular consolidation allowance. Pending requests in the regular queue keep their place.</p>
+<p>The percentage applies to each group’s remaining eligible ETH. The simulation assumes each compounding target registers first and all registrations are finalized in time. Only whole validators can move, so the actual share may be smaller.</p>
+<p>Volumes count transfers. ETH that moves before the fork can move again at I*. The model excludes queue delays, invalid registrations and exits.</p></details>
 <details><summary>Whose votes count?</summary>
-<p>We add up each allocator’s share before rounding. All core ETH counts toward the total, including stake we can’t identify. Labels tell us little about where validators run or who holds the keys.</p>
+<p>Thresholds use the sum of allocator shares before rounding. The total includes all core ETH, even stake with no known allocator. Labels reveal little about where validators run or who holds the keys.</p>
 <p>Finality uses the current core. To choose the latest block, Ethereum looks at who was in the core at the last justified checkpoint. A validator that left the core since then can still have its latest orbit vote count.</p></details>
 <details><summary>Data &amp; sources</summary><p id="provenance"></p>
 <p><a href="https://pintail.xyz/staking/treemap/data/dataset/README.md">Stakalytics data dictionary ↗</a> · <a href="https://github.com/ethereum/EIPs/blob/92808c5065daa5690cd46c1e6973bd30e8ae6be2/EIPS/eip-8558.md">Draft EIP-8558 ↗</a> · <a href="https://github.com/ethereum/pm/blob/5aafd2eaa8931f26f14743bfee770b25185cc229/.github/ACDbot/artifacts/pqcl/2026-12-15_010/transcript_corrected.vtt#L3133-L3213">PQ-CL discussion ↗</a></p></details>
@@ -683,7 +683,7 @@ function render(){
  $('capStatus').textContent=cap===2048?'· Current':'· Hypothetical';
  const {base,optimistic}=current.rates,win=current.window;
  const heze=shortDay(win.heze);
- $('forkMethod').textContent=!horizon?'The assumed Izar date has passed. Only observed balances are shown.':'We try Heze (H*) on '+dateText({time:win.heze+'T00:00:00Z'})+' and Izar (I*) on '+target+'. Both dates are assumptions. The draft ties the higher cap to the PQ fork. Starting at H* is an alternative.';
+ $('forkMethod').textContent=!horizon?'The assumed Izar date has passed. Only observed balances are shown.':'The simulation assumes Heze (H*) on '+dateText({time:win.heze+'T00:00:00Z'})+' and Izar (I*) on '+target+'. The draft ties the higher cap to the PQ fork. Starting at H* is an alternative.';
  if(high){
   for(const b of document.querySelectorAll('[data-start]')){
    const early=b.dataset.start==='heze';
@@ -696,8 +696,8 @@ function render(){
   $('flows').innerHTML='<span>Before Izar</span><b>'+volume(model.moved)+' ETH</b><br><span>At Izar</span><b>'+volume(model.batch.eth)+' ETH</b>';
   $('flows').dataset.help=fmt(model.before)+' ETH moved under the 2,048 cap and '+fmt(model.after.eth)+' ETH under the higher cap before I*. At I*, '+fmt(model.batch.sources)+' validators move '+fmt(model.batch.eth)+' ETH. The same ETH can move in both stages.';
  }
- document.querySelector('[data-case="base"]').dataset.help='What if validators keep merging at the pace we saw over '+win.days+' days? That’s about '+fmt(base)+' ETH a day across Ethereum.';
- document.querySelector('[data-case="optimistic"]').dataset.help='What if validators use the full daily allowance for mergers? We use '+fmt(optimistic)+' ETH a day, the limit at the start of the model.';
+ document.querySelector('[data-case="base"]').dataset.help='What if validators keep merging at the pace observed over '+win.days+' days? That’s about '+fmt(base)+' ETH a day across Ethereum.';
+ document.querySelector('[data-case="optimistic"]').dataset.help='What if validators use the full daily allowance for mergers? That’s '+fmt(optimistic)+' ETH a day, the limit at the start of the model.';
  const limit=6144*cap,room=limit-model.eth;
  const sameVolume=!observed&&!high&&current.models['2048-base-'+horizon].moved===current.models['2048-optimistic-'+horizon].moved;
  const explanation=sameVolume?'Both paces reach the same merge volume under this cap.':room===0?'All 6,144 seats are at the cap. More merges can still change who gets a seat.':
@@ -728,7 +728,7 @@ function render(){
  $('stats').innerHTML=stats.map(([icon,label,value,unit,help])=>'<button class="stat" data-help="'+safe(help)+'"><span class="row"><svg><use href="#'+icon+'"/></svg><span>'+label+'</span></span><span class="value">'+value+'<span class="unit">'+unit+'</span></span></button>').join('');
  renderLevels();legend();
  $('tie').textContent='The 6,144 largest eligible validators get in. '+tie;
- $('caseMethod').textContent='Base uses '+fmt(base)+' ETH a day. We counted '+fmt(win.sources)+' completed or pending merges over '+win.days+' days through '+win.end+' and assumed '+win.sourceETH+' ETH each. Optimistic uses the full daily limit of '+fmt(optimistic)+' ETH measured the next day. Both rates stay fixed.';
+ $('caseMethod').textContent='Base uses '+fmt(base)+' ETH a day. This estimate assumes '+win.sourceETH+' ETH per merge across '+fmt(win.sources)+' completed or pending merges over the '+win.days+' days through '+win.end+'. Optimistic uses the full daily limit of '+fmt(optimistic)+' ETH measured the next day. Both rates stay fixed.';
  $('source').textContent='Epoch '+fmt(current.epoch)+' · '+dateText(current)+' · '+current.time.slice(11,16)+' UTC';
  $('provenance').textContent=$('source').textContent+' · '+fmt(current.validators)+' active validators · '+fmt(current.active)+' ETH. Stakalytics '+current.commit.slice(0,10)+'.';
 }
