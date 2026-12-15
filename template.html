@@ -224,8 +224,7 @@ summary{cursor:pointer;font-size:1rem;font-weight:540}summary::marker{color:var(
 [data-theme=light] dialog::backdrop{background:#143f5454}
 
 .duties{margin:2rem 0 1.65rem;padding:0 1.5rem}
-.duties .between{flex-wrap:wrap;margin-bottom:1.15rem}
-.duties .between span{font-size:.9375rem;color:var(--dim)}
+.duties h2{margin-bottom:1.15rem}
 .dutyGrid,.soloDetails{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:clamp(1.25rem,3vw,3rem)}
 .dutyGrid>div{--c:var(--ice)}
 .dutyGrid>div:nth-child(2){--c:var(--mint)}
@@ -268,7 +267,6 @@ summary{cursor:pointer;font-size:1rem;font-weight:540}summary::marker{color:var(
 }
 @media(max-width:690px){
  .duties{margin:1.5rem 0;padding-inline:.35rem}
- .duties .between{gap:.15rem;align-items:flex-start;flex-direction:column}
  .solo{padding:1rem 1rem 0}
  .solo dt{min-height:3em}
  .solo dl div{padding-left:.875rem}
@@ -372,7 +370,7 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <p class="sub" id="thresholdText"></p></section>
 </div></div>
 <section class="duties" aria-labelledby="dutyTitle">
-<div class="between"><h2 id="dutyTitle">Who votes each epoch?</h2><span>1 epoch = 6.4 minutes</span></div>
+<h2 id="dutyTitle">Who votes each epoch?</h2>
 <div class="dutyGrid">
 <div>
 <h3><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#orbits"/><circle cx="16" cy="16" r="5"/></svg>Core</h3>
@@ -392,7 +390,7 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <div class="soloIntro">
 <div><h2 id="soloTitle">What changes for solo stakers?</h2><p id="odds"></p></div>
 <dl aria-label="Estimated orbit selection for a 32 ETH validator">
-<div><dt>Orbit chance per epoch</dt><dd id="chance"></dd></div>
+<div><dt>Orbit chance per <button type="button" class="help" data-help="One epoch lasts 6.4 minutes.">epoch</button></dt><dd id="chance"></dd></div>
 <div><dt>Average wait between votes</dt><dd id="cadence"></dd></div>
 </dl>
 </div>
