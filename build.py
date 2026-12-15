@@ -6,9 +6,11 @@ import gzip
 import hashlib
 import io
 import json
+import math
+import sys
 import urllib.request
 from collections import Counter, defaultdict, deque
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -38,6 +40,27 @@ def check_spec():
     require(reviewed and reviewed == draft("master"),
             "EIP-8558 changed. Review https://github.com/ethereum/EIPs/commits/master/EIPS/eip-8558.md "
             "and check the model before updating EIP_REVISION.")
+
+
+def eth_usd(at):
+    """Use the first Coinbase trade in the UTC minute containing the snapshot."""
+    minute = at.replace(second=0, microsecond=0)
+    start = minute.strftime("%Y-%m-%dT%H:%M:%SZ")
+    end = (minute + timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    url = f"https://api.exchange.coinbase.com/products/ETH-USD/candles?start={start}&end={end}&granularity=60"
+    try:
+        request = urllib.request.Request(url, headers={"User-Agent": "pq-orbit-diversity-sim/1.0 (+https://github.com/ladidan/pq-orbit-diversity-sim)"})
+        with urllib.request.urlopen(request, timeout=12) as response:
+            candles = json.load(response)
+        for row in candles:
+            timestamp, low, high, price = row[:4]
+            if (timestamp == minute.timestamp() and type(price) in (float, int)
+                    and math.isfinite(price) and 0 < low <= price <= high):
+                return {"price": price, "url": url}
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    print("No new Coinbase ETH/USD price for the snapshot minute.", file=sys.stderr)
+    return None
 
 
 def release(folder=None):
@@ -71,6 +94,8 @@ def release(folder=None):
     result.update(epoch=epoch, date=at.date().isoformat(), time=meta["through_time"],
                   generated=meta["generated_at"], commit=meta["provenance"]["commit"],
                   hashes={k: files[k]["sha256"] for k in ("validators.csv.gz", "entities.csv")})
+    if not folder:
+        result["ethUsd"] = eth_usd(at)
     return result
 
 
@@ -325,6 +350,8 @@ def build(snapshot=None):
     if snapshot and latest:
         require(snapshot["epoch"] >= latest["epoch"] and
                 snapshot["generated"] >= latest["generated"], "Source older than latest saved snapshot")
+        if snapshot["epoch"] == latest["epoch"] and not snapshot.get("ethUsd") and latest.get("ethUsd"):
+            snapshot["ethUsd"] = latest["ethUsd"]
     day = snapshot or latest
     require(day and "horizons" in day, "Refresh from a public release first")
     require((day["horizons"], day.get("rates"), day.get("window")) == rates(), "Rebuild after updating projections")

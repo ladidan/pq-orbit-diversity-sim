@@ -5,6 +5,7 @@ import re
 import tempfile
 import unittest
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,6 +15,23 @@ ROUTES = ["2048"] + [f"8192-{start}-{pct}" for start in ("heze", "izar") for pct
 
 
 class CoreTest(unittest.TestCase):
+    def test_price_matches_snapshot_minute(self):
+        at = datetime(2026, 12, 14, 12, 0, 23, tzinfo=timezone.utc)
+        rows = [[1797249660, 1448, 1451, 1449, 1450, 1],
+                [1797249600, 1447, 1453, 1452.01, 1449.25, 2]]
+        with patch("urllib.request.urlopen", return_value=io.BytesIO(json.dumps(rows).encode())):
+            quote = build.eth_usd(at)
+        self.assertEqual(quote["price"], 1452.01)
+        self.assertIn("start=2026-12-14T12:00:00Z&end=2026-12-14T12:01:00Z&granularity=60", quote["url"])
+
+    def test_no_price_for_missing_or_invalid_candle(self):
+        at = datetime(2026, 12, 14, 12, 0, 23, tzinfo=timezone.utc)
+        for response in (b"[]", b"[[1797249660,1,3,2]]", b"[[1797249600,1,3,-2]]", b"invalid"):
+            with patch("urllib.request.urlopen", return_value=io.BytesIO(response)), patch("sys.stderr"):
+                self.assertIsNone(build.eth_usd(at))
+        with patch("urllib.request.urlopen", side_effect=TimeoutError), patch("sys.stderr"):
+            self.assertIsNone(build.eth_usd(at))
+
     def test_spec_review(self):
         for latest in (b"reviewed", b"changed"):
             with self.subTest(latest=latest), patch("urllib.request.urlopen", side_effect=[

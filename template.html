@@ -5,10 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pq-orbit · Core attester diversity · Preliminary scenario analysis</title>
 <meta name="description" content="Explore Ethereum’s proposed PQ-Orbit voting core using public validator balances and allocator labels.">
+<script>
+const themeMedia=matchMedia('(prefers-color-scheme: light)');
+let preferredTheme;
+try{preferredTheme=localStorage.getItem('pq-orbit-theme')}catch{}
+document.documentElement.dataset.theme=preferredTheme || (themeMedia.matches?'light':'dark');
+</script>
 <style>
 /* __LICENSE__ */
 @font-face{font-family:Inter;src:url(data:font/woff2;base64,__FONT__) format('woff2');font-weight:100 900;font-display:swap}
-:root{color-scheme:dark;--text:#eff8f8;--dim:#9cb3bf;--muted:#8ba6b3;--line:#1e3741;--panel:#0c1a21;--ice:#76caff;--mint:#64e4cf;--gold:#ffbf7e;--edge:17px}
+:root{color-scheme:dark;--text:#eff8f8;--dim:#9cb3bf;--muted:#8ba6b3;--line:#1e3741;--panel:#0c1a21;--ice:#76caff;--mint:#64e4cf;--gold:#ffbf7e;--edge:17px;--secondary:#aec4ce;
+ --slices:#45ebd0 #55a7ff #ffb45c #fe8077 #d6e76b #78dafa #548b9e #54616b;
+ --ticks:#8ebcc9 #375664;--rim:#91e6ec38;--spokes:#061016 #ffffff}
+:root[data-theme=light]{
+ color-scheme:light;--text:#102e40;--secondary:#355469;--dim:#445f72;--muted:#516c7b;
+ --line:#cbdfe6;--panel:#fff;--ice:#095ea8;--mint:#006e65;--gold:#a24a00;
+ --slices:#00988b #2576e2 #dd8009 #d84a55 #7c9514 #1399bd #5a739a #94a6b0;
+ --ticks:#65899b #aecbd6;--rim:#9ac8cf;--spokes:#ffffff #14384c}
 *{box-sizing:border-box}
 body{margin:0;background:#050e13 radial-gradient(ellipse 840px 500px at 28% 0%,#07334088,transparent) no-repeat;color:var(--text);font:14px/1.5 Inter,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.012em}
 button{font:inherit;color:inherit;letter-spacing:inherit}button{cursor:pointer;border:none;background:none;padding:0}
@@ -19,18 +32,18 @@ svg{width:17px;height:17px;vertical-align:middle;flex-shrink:0;fill:none;stroke:
 .wrap{width:min(1264px,92%);margin:auto}.row,.between,nav,.btn{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}
 header{border-bottom:1px solid #ffffff12;background:#071319cc}nav{height:72px;justify-content:space-between}
 .brand{font-size:23px;letter-spacing:-.048em;font-weight:670;gap:9px}.brand>svg{width:38px;height:38px;color:var(--mint)}
-.network{margin-left:9px;border-left:1px solid var(--line);padding-left:17px;color:#aec4ce;font-size:13px;font-weight:470;letter-spacing:-.012em;gap:6px}
+.network{margin-left:9px;border-left:1px solid var(--line);padding-left:17px;color:var(--secondary);font-size:13px;font-weight:470;letter-spacing:-.012em;gap:6px}
 .eth{fill:currentColor;stroke:none;width:15px;height:21px}
-.actions{gap:24px}.btn{font-size:13px;font-weight:510;gap:8px;color:#aec4ce}
-.btn:hover,.link:hover{color:white}.outline{padding:9px 14px}.outline:hover{background:#1b3440}.outline{border:1px solid #25434d;background:#10232c;border-radius:9px}
+.actions{gap:24px}.btn{font-size:13px;font-weight:510;gap:8px;color:var(--secondary)}
+.btn:hover,.link:hover{color:var(--text)}.outline{padding:9px 14px}.outline:hover{background:#1b3440}.outline{border:1px solid #25434d;background:#10232c;border-radius:9px}
 .hero{padding:36px 0 25px;align-items:flex-end;flex-wrap:wrap;gap:20px}
 .hero p{font-size:15px;margin-top:10px;color:var(--dim)}.title{flex-wrap:wrap;gap:14px}
 .tag{color:#71edd4;background:#39ebce10;border:1px solid #51eecc35;border-radius:6px;padding:4px 8px;font-size:11px;letter-spacing:.015em;font-weight:560}
 
 
 .stats{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:20px;padding:20px 0;border:1px solid var(--line);background:linear-gradient(115deg,#10232c,#09171c);border-radius:var(--edge)}
-.stat{padding:0 12%}.stat+.stat{border-left:1px solid #213945}
-.stat .row{gap:8px;color:#aec4ce;font-size:13px;font-weight:480;white-space:nowrap}.stat svg{color:var(--ice);width:18px;height:18px}
+.stat{padding:0 12%}.stat+.stat{border-left:1px solid var(--line)}
+.stat .row{gap:8px;color:var(--secondary);font-size:13px;font-weight:480;white-space:nowrap}.stat svg{color:var(--ice);width:18px;height:18px}
 .value{display:block;font-size:clamp(23px,2.2vw,31px);font-weight:590;letter-spacing:-.044em;margin-top:5px;line-height:1.22}.unit{font-size:.54em;letter-spacing:0;font-weight:490;color:var(--dim);margin-left:6px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--edge);min-width:0}
 .panels{display:grid;grid-template-columns:1.47fr 1fr;gap:20px;align-items:start}
@@ -41,7 +54,7 @@ header{border-bottom:1px solid #ffffff12;background:#071319cc}nav{height:72px;ju
 .marker:hover,.marker[aria-pressed=true]{color:#06131a;background:var(--tone)}
 .marker:before{content:"";position:absolute;inset:-8px 0}
 .duties{padding:21px 24px;margin-top:20px}
-.duties p{font-size:13px;color:#aec4ce;margin-top:6px;line-height:1.6}
+.duties p{font-size:13px;color:var(--secondary);margin-top:6px;line-height:1.6}
 .dutyGrid{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:17px}
 .dutyGrid h3{display:flex;align-items:center;gap:8px;--c:var(--ice)}
 .dutyGrid>div+div h3{--c:var(--mint)}
@@ -53,9 +66,9 @@ header{border-bottom:1px solid #ffffff12;background:#071319cc}nav{height:72px;ju
 
 .visual{display:grid;grid-template-columns:1.4fr 1fr;align-items:center;gap:3%;padding:12px 25px 12px 15px;flex:1}
 .ring{position:relative;width:100%;max-width:393px;justify-self:center;aspect-ratio:1}
-canvas{display:block;width:100%;height:100%}.hub{position:absolute;inset:30%;pointer-events:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;line-height:1.25;color:#aec4ce;gap:4px;font-size:13px}
+canvas{display:block;width:100%;height:100%}.hub{position:absolute;inset:30%;pointer-events:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;line-height:1.25;color:var(--secondary);gap:4px;font-size:13px}
 .hub .eth{height:31px;width:25px;color:#65f5df;margin-bottom:2px}
-.hub strong{font-weight:590;letter-spacing:-.045em;color:white;font-size:clamp(25px,2.5vw,36px)}
+.hub strong{font-weight:590;letter-spacing:-.045em;color:var(--text);font-size:clamp(25px,2.5vw,36px)}
 .hub small{font-size:12px;line-height:1.3}.hub .small{font-size:clamp(17px,2vw,26px)}
 .legend{min-width:0}.label,.legend button{display:flex;justify-content:space-between;align-items:center;width:100%;gap:7px;text-align:left}
 .legend button{font-size:13px;border-radius:6px;padding:8px 6px;transition:background .15s,opacity .15s}
@@ -64,7 +77,7 @@ canvas{display:block;width:100%;height:100%}.hub{position:absolute;inset:30%;poi
 .key{display:flex;gap:9px;align-items:center;min-width:0}.key span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dot{background:var(--c);height:9px;width:9px;border-radius:50%;display:inline-block;flex:none}
 .label{font-size:11px;color:var(--muted);padding:0 6px 7px;font-weight:510;text-transform:uppercase;letter-spacing:.07em}
-.legend button:last-child{border-top:1px solid var(--line);border-radius:0;margin-top:5px;padding-top:12px;color:#aec4ce}
+.legend button:last-child{border-top:1px solid var(--line);border-radius:0;margin-top:5px;padding-top:12px;color:var(--secondary)}
 .foot{padding:16px 24px;border-top:1px solid var(--line);font-size:12px;color:var(--dim);gap:12px;flex-wrap:wrap}
 .foot svg{height:15px;width:15px}.link{display:inline-flex;align-items:center;gap:6px;color:var(--ice);font-weight:550;font-size:13px;white-space:nowrap}
 .sub{color:var(--dim);font-size:13px;line-height:1.55}.thresholds{align-self:stretch;display:flex;flex-direction:column}
@@ -73,18 +86,18 @@ canvas{display:block;width:100%;height:100%}.hub{position:absolute;inset:30%;poi
 .level{padding:17px 0}.level+.level{border-top:1px solid var(--line)}.level button{display:block;text-align:left;width:100%}
 .level .row{gap:9px}.level strong{font-size:14px;font-weight:560}.level b{font-size:13px;white-space:nowrap;font-weight:580}
 .level svg{width:15px;color:var(--dim);transition:transform .18s}.level button[aria-expanded=true] svg{transform:rotate(180deg)}
-.level button:hover svg{color:white}
+.level button:hover svg{color:var(--text)}
 .pill{display:inline-block;font-size:12px;font-weight:650;color:var(--tone);min-width:67px;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--tone) 11%,transparent);text-align:center}
 
 
 
 .line{font-size:12px;color:var(--dim);gap:8px}.line span:last-child{color:var(--tone);font-weight:530;white-space:nowrap}
-.detail{margin:12px 0 1px;background:#07161d;border-radius:8px;padding:13px;font-size:13px;color:#aec4ce}.detail p+p{margin-top:8px;color:var(--dim)}
-footer{color:var(--muted);font-size:12px;padding:24px 0 36px;flex-wrap:wrap}footer a{color:#aec4ce}
+.detail{margin:12px 0 1px;background:#07161d;border-radius:8px;padding:13px;font-size:13px;color:var(--secondary)}.detail p+p{margin-top:8px;color:var(--dim)}
+footer{color:var(--muted);font-size:12px;padding:24px 0 36px;flex-wrap:wrap}footer a{color:var(--secondary)}
 dialog{background:var(--panel);color:var(--text);padding:0;border:1px solid #294651;border-radius:var(--edge);max-width:min(620px,93%);max-height:85dvh}
 dialog::backdrop{background:#05050cbe;backdrop-filter:blur(4px)}
 dialog .head{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:19px 24px}
-dialog article{padding:22px 24px}article p{color:#aec4ce;line-height:1.65;font-size:14px;margin-top:6px}article h3:not(:first-child){margin-top:20px}
+dialog article{padding:22px 24px}article p{color:var(--secondary);line-height:1.65;font-size:14px;margin-top:6px}article h3:not(:first-child){margin-top:20px}
 #close{background:#1f3640;padding:7px;border-radius:7px;display:flex}
 [hidden]{display:none!important}
 @media(min-width:1450px){.level{padding:21px 0}}
@@ -110,11 +123,11 @@ dialog article{padding:22px 24px}article p{color:#aec4ce;line-height:1.65;font-s
  .thresholds .sub{padding-inline:16px}#levels{padding:0 16px}.level .row{gap:6px}.level strong,.level b{font-size:12px}.pill{min-width:58px;font-size:11px}
  .hub strong{font-size:29px}.hub .small{font-size:21px}
 }
-@media(max-width:420px){.actions .btn svg{display:none}.line{font-size:11px}.stat .row{font-size:11px}.value{font-size:21px}.hero p{font-size:13px}.composition .head{align-items:flex-start;flex-direction:column}.level .between{flex-wrap:wrap}.level strong{font-size:12px}.actions{gap:10px}}
+@media(max-width:420px){#method svg{display:none}.line{font-size:11px}.stat .row{font-size:11px}.value{font-size:21px}.hero p{font-size:13px}.composition .head{align-items:flex-start;flex-direction:column}.level .between{flex-wrap:wrap}.level strong{font-size:12px}.actions{gap:10px}}
 
 
 
-.level .line{line-height:1.55}.level .detail strong{font-size:13px;font-weight:550;color:#e1f8ff}
+.level .line{line-height:1.55}.level .detail strong{font-size:13px;font-weight:550;color:var(--text)}
 .level button:hover strong{color:var(--ice)}.stat .unit{white-space:nowrap}
 @media(max-width:980px){
  .stat{padding-inline:6%}
@@ -133,8 +146,8 @@ dialog article{padding:22px 24px}article p{color:#aec4ce;line-height:1.65;font-s
 .lab{display:grid;grid-template-columns:1.22fr .95fr .91fr;gap:12px 24px;margin:0 0 19px;align-items:end}
 .field{font-size:13px;font-weight:570;margin-bottom:8px}.field span{font-weight:420;color:var(--dim)}
 .choices{display:flex;padding:4px;background:#0a181f;border-radius:12px;border:1px solid var(--line);gap:3px}
-.choices button{position:relative;min-height:36px;border-radius:8px;font-size:13px;font-weight:560;flex:1;color:#acc3cc;padding:5px}
-.choices button:hover{background:#21343e;color:white}
+.choices button{position:relative;min-height:36px;border-radius:8px;font-size:13px;font-weight:560;flex:1;color:var(--secondary);padding:5px}
+.choices button:hover{background:#21343e;color:var(--text)}
 .choices [aria-pressed=true]{background:var(--mint);color:#062821}
 .caps button:disabled{color:#7d9099;background:transparent;cursor:not-allowed;opacity:.65}
 .caps [aria-pressed=true]{color:#e1f7ff;background:#234555;box-shadow:inset 0 0 0 1px #457484}
@@ -221,6 +234,35 @@ summary{cursor:pointer;font-size:14px;font-weight:540}summary::marker{color:var(
 @media(max-width:980px){.hero{flex-direction:column;gap:8px}#stamp{margin:0}}
 @media(max-width:690px){#cadence{width:100%;margin-left:23px}.duties summary{row-gap:4px}.stat{padding-inline:10px 2px}.stat .value{font-size:21px}}
 @media(max-width:365px){.stat .row{font-size:10px}.stat .unit{margin-left:3px}}
+
+/* The canvas reads the same theme tokens as its legend. */
+#theme{width:38px;height:38px;justify-content:center;padding:0;flex-shrink:0}
+#theme svg{width:19px;height:19px}
+[data-theme=dark] .moon,[data-theme=light] .sun{display:none}
+.actions{gap:10px}
+.stats{align-items:start}
+.usd{display:inline-block;vertical-align:middle;white-space:nowrap;margin-left:9px;font-size:13px;font-weight:520;letter-spacing:-.01em;line-height:1.55;color:var(--mint)}
+@media(max-width:1180px){.usd{font-size:12px;margin-left:6px}}
+@media(max-width:980px){.usd{display:block;margin:2px 0 0}}
+@media(max-width:690px){#theme{width:35px;height:35px}.actions{gap:6px}}
+@media(max-width:365px){.actions .btn#method{padding:8px}.brand{font-size:18px}.brand>svg{width:26px}}
+[data-theme=light] body{background:#f2f7fa radial-gradient(ellipse 870px 590px at 24% 0%,#d1f6ef,transparent 74%) no-repeat}
+[data-theme=light] header{background:#ffffffdb;border-color:var(--line)}
+[data-theme=light] .outline,[data-theme=light] .choices{background:#ffffffc9;border-color:#c3d9e2;box-shadow:0 2px 5px #1a476309}
+[data-theme=light] .outline:hover,[data-theme=light] .choices button:hover,[data-theme=light] #close{background:#e5f2f6}
+[data-theme=light] .choices [aria-pressed=true]{background:var(--mint);color:white;box-shadow:0 2px 5px #006e652b}
+[data-theme=light] .caps [aria-pressed=true]{background:#d9eeff;color:#075798;box-shadow:inset 0 0 0 1px #98caee}
+[data-theme=light] .dates [aria-pressed=true],[data-theme=light] .tag{background:#d5f6ef;color:#00665d;border-color:#9bdcd0;box-shadow:inset 0 0 0 1px #a5e1d5}
+[data-theme=light] .tag{box-shadow:none}
+[data-theme=light] .caps button:disabled{background:transparent;color:#738796;opacity:.8}
+[data-theme=light] .stage{background:radial-gradient(ellipse at 18% 68%,#e0f6f7,transparent 44%),var(--panel);box-shadow:0 10px 32px #184a6610}
+[data-theme=light] .ring{background:radial-gradient(circle,#fff 0 29%,transparent 30%)}
+[data-theme=light] .marker{background:white}
+[data-theme=light] .marker:is(:hover,[aria-pressed=true]){background:var(--tone);color:white}
+[data-theme=light] .legend button:is(:hover,[aria-pressed=true]),[data-theme=light] .detail{background:#e9f4f7}
+[data-theme=light] .hub .small{--hub-color:var(--text)}
+[data-theme=light] #hint{background:#103748;border-color:#264e60;box-shadow:0 6px 20px #10374830}
+[data-theme=light] dialog::backdrop{background:#143f5454}
 </style>
 </head>
 <body>
@@ -234,10 +276,13 @@ summary{cursor:pointer;font-size:14px;font-weight:540}summary::marker{color:var(
 </svg>
 <header><nav class="wrap">
 <div class="brand row">
-<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13.8" stroke-width="2.3"/><ellipse cx="20" cy="20" rx="21" ry="6.8" transform="rotate(-37 20 20)" stroke-width="2"/><circle cx="31" cy="11.5" r="3.5" stroke="#06121b" stroke-width="1.5" fill="#70f1db"/></svg>
+<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13.8" stroke-width="2.3"/><ellipse cx="20" cy="20" rx="21" ry="6.8" transform="rotate(-37 20 20)" stroke-width="2"/><circle cx="31" cy="11.5" r="3.5" stroke="var(--panel)" stroke-width="1.5" fill="currentColor"/></svg>
 pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethereum Mainnet</span>
 </div>
-<div class="row actions"><button class="btn outline" id="method"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>Methodology</button>
+<div class="row actions"><button id="theme" type="button" class="btn outline" aria-label="Switch to light mode">
+<svg class="sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+<svg class="moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.7 14.1A9 9 0 0 1 9.9 3.3a9 9 0 1 0 10.8 10.8Z"/></svg>
+</button><button class="btn outline" id="method"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>Methodology</button>
 </div>
 </nav></header>
 <main class="wrap">
@@ -328,7 +373,7 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <details><summary>Whose votes count?</summary>
 <p>Thresholds use the sum of allocator shares before rounding. The total includes all core ETH, even stake with no known allocator. Labels reveal little about where validators run or who holds the keys.</p>
 <p>Finality uses the current core. To choose the latest block, Ethereum looks at who was in the core at the last justified checkpoint. A validator that left the core since then can still have its latest orbit vote count.</p></details>
-<details><summary>Data &amp; sources</summary><p id="provenance"></p>
+<details><summary>Data &amp; sources</summary><p id="provenance"></p><p id="quoteSource" hidden><a id="quoteLink">Coinbase ETH/USD ↗</a></p>
 <p><a href="https://pintail.xyz/staking/treemap/data/dataset/README.md">Stakalytics data dictionary ↗</a> · <a href="https://github.com/ethereum/EIPs/blob/__EIP_REVISION__/EIPS/eip-8558.md">Draft EIP-8558 ↗</a> · <a href="https://github.com/ethereum/pm/blob/5aafd2eaa8931f26f14743bfee770b25185cc229/.github/ACDbot/artifacts/pqcl/2026-12-15_010/transcript_corrected.vtt#L3133-L3213">PQ-CL discussion ↗</a></p></details>
 </article></dialog>
 <div id="hint" role="tooltip" hidden></div>
@@ -339,12 +384,39 @@ const $=id=>document.getElementById(id);
 const current=JSON.parse($('data').textContent);
 const dateText=d=>new Date(d.time).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:0});
+function compactUsd(amount){
+ if(amount>=1e6)return (amount/1e6).toFixed(1).replace(/\.0$/,'')+'M';
+ if(amount>=1000)return Math.min(999,Math.round(amount/1000))+'k';
+ return fmt(amount);
+}
+const quote=current.ethUsd;
+const priceNote=quote?'Coinbase ETH/USD at '+current.time.slice(11,16)+' UTC on '+dateText(current)+' · $'+quote.price.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' per ETH. All scenarios use this snapshot price.':'';
 const pct=(x,precision=2)=>(x*100).toFixed(precision)+'%';
 const eth=n=>(n/1e6).toFixed(2)+'M';
 const safe=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const short=r=>r.name.replace(/ \(formerly [^)]+\)$/,'');
 const arrow='<svg><use href="#down"/></svg>';
-const palette=['#45ebd0','#55a7ff','#ffb45c','#fe8077','#d6e76b','#78dafa','#548b9e','#54616b'];
+function readTheme(){
+ const css=getComputedStyle(document.documentElement);
+ const token=name=>css.getPropertyValue(name).trim();
+ const label=document.documentElement.dataset.theme==='light'?'Switch to dark mode':'Switch to light mode';
+ $('theme').setAttribute('aria-label',label);
+ $('theme').title=label;
+ return {slices:token('--slices').split(' '),ticks:token('--ticks').split(' '),rim:token('--rim'),spokes:token('--spokes').split(' ')};
+}
+let colors=readTheme();
+function applyTheme(theme){
+ document.documentElement.dataset.theme=theme;
+ colors=readTheme();
+ for(const g of groups)g.color=colors.slices[g.index];
+ legend();
+}
+$('theme').onclick=()=>{
+ preferredTheme=document.documentElement.dataset.theme==='light'?'dark':'light';
+ try{localStorage.setItem('pq-orbit-theme',preferredTheme)}catch{}
+ applyTheme(preferredTheme);
+};
+themeMedia.addEventListener('change',e=>{if(!preferredTheme)applyTheme(e.matches?'light':'dark')});
 const identity=new Map(current.models.snapshot.allocator.filter(r=>r.id).slice(0,6).map((r,i)=>[r.id,i]));
 const levels=[
  {label:'> ⅓',name:'Stall finality',tone:'var(--ice)',num:1,den:3,
@@ -384,7 +456,8 @@ function compute(cap){
  const used=new Set(named.slice(0,6).map(r=>identity.get(r.id)));
  const spare=[0,1,2,3,4,5].filter(n=>!used.has(n));
  for(const [i,g] of groups.entries()){
-  g.color=palette[!g.rows[0].id?7:i===6?6:identity.get(g.rows[0].id)??spare.shift()];
+  g.index=!g.rows[0].id?7:i===6?6:identity.get(g.rows[0].id)??spare.shift();
+  g.color=colors.slices[g.index];
   g.weight=g.rows.reduce((s,r)=>s+r.weight,0)/divisor(model);
  }
 }
@@ -408,14 +481,14 @@ function drawRing(){
   share+=g.weight;
   return {start,end:share};
  });
- const colors=groups.map(()=>[new Path2D(),new Path2D()]);
+ const paths=groups.map(()=>[new Path2D(),new Path2D()]);
  let offset=0;
  groups.forEach((g,i)=>{
   let end=arcs[i].start;
   const inSet=results[selected]?.count?results[selected].members:null;
   for(const row of g.rows){
    end+=row.weight/divisor(model);
-   const path=colors[i][inSet&&!inSet.includes(row)?1:0];
+   const path=paths[i][inSet&&!inSet.includes(row)?1:0];
    while(offset<dots.length && dots[offset].a<end*tau){
     const {a,r}=dots[offset++];
     const x=r*Math.sin(a),y=-r*Math.cos(a);
@@ -426,31 +499,31 @@ function drawRing(){
  });
  return focus=>{
   c.clearRect(-200,-200,400,400);
-  c.beginPath();c.arc(0,0,84,0,tau);c.strokeStyle='#91e6ec38';c.lineWidth=1;c.stroke();
+  c.beginPath();c.arc(0,0,84,0,tau);c.strokeStyle=colors.rim;c.lineWidth=1;c.stroke();
   for(let tick=0;tick<120;tick++){
    c.save();c.rotate(tick*tau/120);c.beginPath();c.moveTo(0,-170);
-   c.lineTo(0,tick%5===0?-177:-173);c.strokeStyle=tick%5===0?'#8ebcc9':'#375664';c.stroke();c.restore();
+   c.lineTo(0,tick%5===0?-177:-173);c.strokeStyle=colors.ticks[tick%5===0?0:1];c.stroke();c.restore();
   }
   for(const [i,g] of groups.entries()){
    c.fillStyle=c.strokeStyle=g.color;
    const bright=focus===i||focus<0;
-   c.globalAlpha=bright?1:.17;c.fill(colors[i][0]);
+   c.globalAlpha=bright?1:.17;c.fill(paths[i][0]);
    c.globalAlpha=bright&&(focus>=0||g.rows.some(r=>results[selected]?.members.includes(r))||selected<0)?1:.18;
    const {start,end}=arcs[i];
    const gap=Math.min(.006,(end-start)*tau/4);
    c.beginPath();c.arc(0,0,165,tau*(start-.25)+gap,tau*(end-.25)-gap);
    c.lineWidth=3.6;c.stroke();
-   c.globalAlpha=focus===i?1:.17;c.fill(colors[i][1]);
+   c.globalAlpha=focus===i?1:.17;c.fill(paths[i][1]);
   }
   c.globalAlpha=1;
   // Straight radial lines stay at exact fractions even when a group spans a boundary.
   for(const fraction of [0,...levels.map(l=>l.num/l.den)]){
    c.save();c.rotate(tau*fraction);c.beginPath();c.moveTo(0,-85);c.lineTo(0,-179);
-   c.strokeStyle='#061016';c.lineWidth=6;c.stroke();
-   c.strokeStyle='#fff';c.lineWidth=1.8;c.stroke();c.restore();
+   c.strokeStyle=colors.spokes[0];c.lineWidth=6;c.stroke();
+   c.strokeStyle=colors.spokes[1];c.lineWidth=1.8;c.stroke();c.restore();
   }
   const g=groups[focus], t=results[selected]?.count?results[selected]:null;
-  $('hub').innerHTML=g?'<small>'+safe(g.name)+'</small><strong class="small" style="color:'+g.color+'">'+pct(g.weight)+'</strong><small>of core ETH</small>':
+  $('hub').innerHTML=g?'<small>'+safe(g.name)+'</small><strong class="small" style="color:var(--hub-color,'+g.color+')">'+pct(g.weight)+'</strong><small>of core ETH</small>':
    t?'<small>'+safe(t.count<=2?t.members.map(short).join(' + '):'Top '+t.count)+'</small><strong class="small">'+pct(t.part)+'</strong><small>of core ETH</small>':
    '<svg class="eth"><use href="#eth"/></svg><strong>'+eth(model.eth)+'</strong><small>Core ETH</small>';
  };
@@ -626,13 +699,14 @@ function render(){
  $('cadence').textContent='32 ETH · one vote every '+(interval*384/3600).toFixed(1)+' hours on average';
  $('odds').textContent='You can still stake with 32 ETH. In this '+(observed?'snapshot':'scenario')+', the smallest validator in the core has '+fmt(model.cutoff)+' ETH. With 32 ETH, you’d have a '+pct(1/interval,3)+' chance of joining the orbit every 6.4 minutes. The time between votes can vary.';
  const tie=fmt(model.drawn)+' of '+fmt(model.tied)+' validators at '+fmt(model.cutoff)+' ETH get a seat. A random draw breaks ties.';
+ const usd=quote?'<span class="usd">≈ '+compactUsd(model.cutoff*quote.price)+' USD</span>':'';
  const stats=[
   ['pie','Active stake in core',pct(model.eth/current.active),'','The core holds '+fmt(model.eth)+' of the '+fmt(current.active)+' ETH staked across Ethereum. The voting thresholds use only the ETH in the core.'],
   ['layers','Core seats','6,144','','Each seat goes to one validator. At '+fmt(cap)+' ETH per validator, the core can hold up to '+fmt(limit)+' ETH. Votes carry more weight when backed by more ETH.'],
-  ['cut','Smallest core balance',fmt(model.cutoff),'ETH','This is the balance at the last core seat in this calculation. '+tie+' You can still start a validator with 32 ETH.'],
+  ['cut','Smallest core balance',fmt(model.cutoff),'ETH','This is the balance at the last core seat in this calculation. '+tie+' You can still start a validator with 32 ETH. '+priceNote,usd],
   ['people','Named allocators',named.length,'','These allocators account for '+pct(1-(missing?.weight||0)/divisor(model),1)+' of core ETH. Unattributed ETH still counts toward every threshold.']
  ];
- $('stats').innerHTML=stats.map(([icon,label,value,unit,help])=>'<button class="stat" data-help="'+safe(help)+'"><span class="row"><svg><use href="#'+icon+'"/></svg><span>'+label+'</span></span><span class="value">'+value+'<span class="unit">'+unit+'</span></span></button>').join('');
+ $('stats').innerHTML=stats.map(([icon,label,value,unit,help,extra=''])=>'<button class="stat" data-help="'+safe(help)+'"><span class="row"><svg><use href="#'+icon+'"/></svg><span>'+label+'</span></span><span class="value">'+value+'<span class="unit">'+unit+'</span>'+extra+'</span></button>').join('');
  renderLevels();legend();
  $('tie').textContent='The 6,144 largest eligible validators get in. '+tie;
  $('caseMethod').textContent='Base uses '+fmt(base)+' ETH a day. This estimate assumes '+win.sourceETH+' ETH per merge across '+fmt(win.sources)+' completed or pending merges over the '+win.days+' days through '+win.end+'. Optimistic uses the full daily limit of '+fmt(optimistic)+' ETH measured the next day. Both rates stay fixed.';
@@ -643,6 +717,11 @@ document.querySelectorAll('[data-start]').forEach(b=>b.onclick=()=>{start=b.data
 document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>{batch=+b.dataset.batch;render()});
 document.querySelectorAll('[data-cap]').forEach(b=>b.onclick=()=>{if(scenario!=='snapshot'){projectionCap=+b.dataset.cap;render()}});
 document.querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>{scenario=b.dataset.case;render()});
+if(quote){
+ $('quoteSource').hidden=false;
+ $('quoteLink').href=quote.url;
+ $('quoteSource').prepend(priceNote+' ');
+}
 $('method').onclick=()=>$('info').showModal();
 $('close').onclick=()=>$('info').close();
 render();

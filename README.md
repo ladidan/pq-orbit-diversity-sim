@@ -4,6 +4,8 @@
 
 A preliminary simulation of Ethereum’s proposed PQ-Orbit voting core. Compare a dated snapshot of public validator balances with two consolidation scenarios. The page shows which groups cross voting thresholds and what the proposal could mean for solo stakers.
 
+The sun or moon button switches themes. The page follows the device theme until the visitor chooses one, then saves that preference in the browser.
+
 ## Publish on demand
 
 GitHub Pages serves [one self-contained page](docs/index.html) from `main` → `/docs`. There is no scheduled job, server process, database, API key or visitor tracking. Only changes to the published page affect the displayed snapshot.
@@ -40,6 +42,8 @@ For a fresh build, replace the first command with `python3 -I build.py --check-s
 The [published draft of EIP-8558](https://github.com/ethereum/EIPs/blob/92808c5065daa5690cd46c1e6973bd30e8ae6be2/EIPS/eip-8558.md) defines 6,144 core and 2,048 orbit seats. The dashboard models a fresh initial selection, assuming all active validators qualify and register. Exit and slashing flags are missing from the source. It skips subsequent churn, incumbency and changing checkpoint membership.
 
 [Stakalytics (pintail.xyz/staking)](https://pintail.xyz/staking/treemap/) publishes active validators and [allocator labels](https://pintail.xyz/staking/treemap/data/dataset/README.md) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The build checks file hashes and counts. Use `--release PATH` for an archived public release. The generated page includes only the latest snapshot and allocator-level results. Dated aggregates stay on disk.
+
+The smallest core balance also appears in USD. Each online refresh takes the opening [Coinbase ETH-USD price](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles) for the UTC minute of the validator snapshot. All scenarios use that price, including future projections. The conversion has no effect on selection or voting weight. If no quote matches the snapshot, the page shows ETH alone. The browser never contacts Coinbase.
 
 Rank validators by effective balance. At a tie, each candidate gets the same expected fraction of a seat. A particular seed may give different results. Divide stored weight, seats and inferred totals by the tie count. Thresholds use unrounded numerators and the full core denominator, including unattributed stake. An allocator can span independent signers. Labels can be inferred or revised.
 
