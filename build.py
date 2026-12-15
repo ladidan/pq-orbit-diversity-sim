@@ -1,0 +1,369 @@
+"""Generate the standalone Orbit dashboard from Stakalytics public releases."""
+import argparse
+import base64
+import csv
+import gzip
+import hashlib
+import io
+import json
+import urllib.request
+from collections import Counter, defaultdict, deque
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+HISTORY = ROOT / "history"
+SOURCE = "https://pintail.xyz/staking/treemap/data/dataset/"
+EIP_REVISION = "92808c5065daa5690cd46c1e6973bd30e8ae6be2"
+SEATS = 6144
+CAPS = (2048, 8192)
+STARTS = ("heze", "izar")
+BATCHES = (0, 50, 100)
+CASES = ("base", "optimistic")
+ROLES = ("operator", "allocator")
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def check_spec():
+    def draft(revision):
+        url = f"https://raw.githubusercontent.com/ethereum/EIPs/{revision}/EIPS/eip-8558.md"
+        with urllib.request.urlopen(url, timeout=30) as response:
+            return response.read()
+
+    reviewed = draft(EIP_REVISION)
+    require(reviewed and reviewed == draft("master"),
+            "EIP-8558 changed. Review https://github.com/ethereum/EIPs/commits/master/EIPS/eip-8558.md "
+            "and check the model before updating EIP_REVISION.")
+
+
+def release(folder=None):
+    def get(name):
+        if folder:
+            return (folder / name).read_bytes()
+        with urllib.request.urlopen(SOURCE + name, timeout=90) as response:
+            return response.read()
+
+    meta = json.loads(get("manifest.json"))
+    require(meta["format"] == "stakalytics-treemap-dataset/2"
+            and meta["measure"] == "effective_balance_eth"
+            and meta["licence"] == "CC-BY-4.0", "Review changed data format or licence")
+    epoch = int(meta["through_epoch"])
+    at = datetime.fromtimestamp(1606824023 + 384 * epoch, timezone.utc)
+    require(at.strftime("%Y-%m-%dT%H:%M:%SZ") == meta["through_time"], "Invalid epoch")
+    files = {f["name"]: f for f in meta["files"]}
+
+    def verified(name):
+        data = get(name)
+        digest = hashlib.sha256(data).hexdigest()
+        require(digest == files[name]["sha256"], f"Checksum mismatch for {name}")
+        return data
+
+    entities = verified("entities.csv")
+    names = {r["entity"]: r["name"] for r in csv.DictReader(io.StringIO(entities.decode()))}
+    require(len(names) == files["entities.csv"]["rows"], "Entity count mismatch")
+    validators = verified("validators.csv.gz")
+    with gzip.open(io.BytesIO(validators), "rt", encoding="utf-8", newline="") as stream:
+        result = aggregate(csv.reader(stream), names, files["validators.csv.gz"]["rows"], at.date())
+    result.update(epoch=epoch, date=at.date().isoformat(), time=meta["through_time"],
+                  generated=meta["generated_at"], commit=meta["provenance"]["commit"],
+                  hashes={k: files[k]["sha256"] for k in ("validators.csv.gz", "entities.csv")})
+    return result
+
+
+def rates():
+    """Frozen network-wide benchmarks from public requests and beacon state."""
+    with (ROOT / "projections.csv").open() as f:
+        row, = csv.DictReader(f)
+    start, end = (date.fromisoformat(row[k]) for k in ("window_start", "window_end"))
+    days = (end - start).days + 1
+    izar = date.fromisoformat(row["assumed_izar"])
+    heze = date.fromisoformat(row["assumed_heze"])
+    require(days > 0 and end < heze < izar, "Invalid projection dates")
+    base = round(int(row["merge_sources"]) * int(row["eth_per_source"]) / days)
+    optimistic = int(row["churn_eth_per_day"])
+    require(0 < base < optimistic, "Review consolidation benchmarks")
+    return [izar.isoformat()], dict(base=base, optimistic=optimistic), dict(
+        start=start.isoformat(), end=end.isoformat(), days=days, sources=int(row["merge_sources"]),
+        sourceETH=int(row["eth_per_source"]), heze=heze.isoformat())
+
+
+def buckets_for(fixed, pools):
+    buckets = fixed.copy()
+    for (_, operator, allocator), (legacy, compound) in pools.items():
+        for value, n in (Counter(legacy) + Counter(compound)).items():
+            buckets[value, operator, allocator] += n
+    return buckets
+
+
+def ordinary_2048(pools, budget_eth):
+    """Keep the original 0x01 source model until the higher cap takes effect."""
+    total = sum(sum(sources) for sources, _ in pools.values())
+    result = {}
+    moved = 0
+    for key, (sources, targets) in pools.items():
+        budget = sum(sources) * min(total, budget_eth) // max(total, 1)
+        dest = sorted(targets)
+        full = []
+        todo = deque(sorted(sources))
+        while todo and todo[0] <= budget:
+            src = todo[0]
+            while dest and dest[-1] + src > 2048:
+                full.append(dest.pop())
+            if not dest:
+                if len(todo) < 2:
+                    break
+                dest.append(todo.pop())
+                continue
+            todo.popleft()
+            dest[-1] += src
+            moved += src
+            budget -= src
+        result[key] = (list(todo), full + dest)
+    return result, moved
+
+
+def merge_plan(legacy, compound, allow_upgrade):
+    """Plan disjoint 8,192 ETH targets. A target never feeds another in this pass."""
+    small = deque(sorted(legacy))
+    large = deque(sorted(compound))
+    while large or (allow_upgrade and len(small) > 1):
+        upgrade = not large
+        target = small.pop() if upgrade else large.pop()
+        room = 8192 - target
+        incoming = []
+        # Try the largest compounding key, then the smallest if space is tight.
+        # Use remaining room for 0x01 sources.
+        while large and large[0] <= room:
+            src = large.pop() if large[-1] <= room else large.popleft()
+            incoming.append(src)
+            room -= src
+        legacy_in = []
+        while small and small[0] <= room:
+            src = small.popleft()
+            legacy_in.append(src)
+            room -= src
+        yield target, upgrade, incoming, legacy_in
+    if small:
+        yield None, False, [], list(small)
+
+
+def combine(pools, *, budget_eth=None, batch_pct=None):
+    """Apply one ordinary budget OR a share of feasible fork-time source ETH."""
+    require((budget_eth is None) != (batch_pct is None), "Choose one merge mechanism")
+    at_fork = batch_pct is not None
+    if at_fork:
+        require(0 <= batch_pct <= 100, "Invalid fork participation")
+    else:
+        require(budget_eth >= 0, "Negative churn budget")
+    plans = {}
+    potential = 0
+    for key, (legacy, compound) in pools.items():
+        plan = list(merge_plan(legacy, compound, allow_upgrade=not at_fork))
+        amount = sum(sum(c) + sum(l) for target, _, c, l in plan if target is not None)
+        potential += amount
+        plans[key] = plan, amount
+
+    result = {}
+    moved = sources = full_sources = 0
+    for key, (plan, amount) in plans.items():
+        budget = (amount * batch_pct // 100 if at_fork
+                  else amount * min(budget_eth, potential) // max(1, potential))
+        legacy, compound = [], []
+        for target, upgrade, incoming, legacy_in in plan:
+            if target is None:
+                legacy.extend(legacy_in)
+                continue
+            initial = target
+            for values, unused in ((incoming, compound), (legacy_in, legacy)):
+                for value in values:
+                    if value > budget:
+                        unused.append(value)
+                        continue
+                    target += value
+                    budget -= value
+                    moved += value
+                    sources += 1
+                    full_sources += value == 2048
+            require(target <= 8192, "Overfilled target")
+            if upgrade and target == initial:
+                legacy.append(target)
+            else:
+                compound.append(target)
+        result[key] = legacy, compound
+    return result, dict(eth=moved, sources=sources, fullSources=full_sources, potential=potential)
+
+
+def project(fixed, pools, network, names, as_of, heze, end, pace):
+    """Keep a single 2,048 control and compare early and fork-only cap changes."""
+    days = (end - as_of).days
+    require(days > 0 and heze < end, "Invalid timeline")
+    low, moved = ordinary_2048(pools, days * pace)
+    def score(state, ordinary, **extra):
+        buckets = buckets_for(fixed, state)
+        return dict(select(buckets, network, names), validators=sum(buckets.values()),
+                    moved=ordinary, **extra)
+    yield "2048", score(low, moved)
+
+    before_days = max(0, (heze - as_of).days)
+    early, pre = ordinary_2048(pools, before_days * pace)
+    early, high = combine(early, budget_eth=(days - before_days) * pace)
+    for start in STARTS:
+        if start == "heze":
+            state, before, after = early, pre, high
+        else:
+            state, before, after = low, moved, dict(eth=0, sources=0, fullSources=0)
+        for pct in BATCHES:
+            # At the fork only existing compounding targets can receive stake.
+            final, batch = combine(state, batch_pct=pct)
+            yield f"8192-{start}-{pct}", score(final, before + after["eth"],
+                before=before, after=after, batch=batch)
+
+
+def select(buckets, network, names, size=SEATS):
+    # All rows at the boundary have equal selection probability. Use integer
+    # numerators with one common divisor to avoid rounding before thresholds.
+    distribution = Counter()
+    for (balance, op, alloc), count in buckets.items():
+        distribution[balance] += count
+    active = sum(balance * n for balance, n in distribution.items())
+    require(all(sum(c.values()) == active for c in network), "Stake changed")
+    left = size
+    for cutoff, tied in sorted(distribution.items(), reverse=True):
+        if left <= tied:
+            break
+        left -= tied
+    else:
+        raise ValueError("Too few candidates")
+    require(cutoff >= 32, "Check low-balance eligibility")
+    stake, seats = [Counter(), Counter()], [Counter(), Counter()]
+    for (balance, op, allocator), count in buckets.items():
+        if balance < cutoff:
+            continue
+        numerator = count * (left if balance == cutoff else tied)
+        for i, key in enumerate((op, allocator)):
+            seats[i][key] += numerator
+            stake[i][key] += numerator * balance
+
+    total = sum(stake[0].values())
+    require(total % tied == 0, "Invalid core stake")
+    result = dict(eth=total // tied, cutoff=cutoff, tied=tied, drawn=left)
+    for i, role in enumerate(ROLES):
+        require(sum(seats[i].values()) == size * tied and sum(stake[i].values()) == total,
+                "Invalid core totals")
+        require(any(stake[i]), f"No named {role}s")
+        result[role] = [
+            dict(id=k, name=names.get(k, k) if k else "Unattributed",
+                 weight=stake[i][k], seats=seats[i][k], network=network[i][k])
+            for k in sorted(stake[i], key=lambda k: (-stake[i][k], k))
+        ]
+    return result
+
+
+def aggregate(rows, names, expected, as_of):
+    header = next(rows)
+    idx, eb, prefix, addr, op, alloc = map(header.index, (
+        "validator_index", "effective_balance_eth", "credentials_prefix",
+        "withdrawal_address", "operator_organisation", "organisation"))
+    basis = (header.index("operator_basis"), header.index("allocator_basis"))
+    inferred = [Counter(), Counter()]
+    original, fixed, pools = Counter(), Counter(), defaultdict(lambda: ([], []))
+    network = [Counter(), Counter()]
+    seen = set()
+    for row in rows:
+        index, eth = int(row[idx]), int(row[eb])
+        require(index >= 0 and index not in seen and 0 <= eth <= 2048, "Unexpected validator")
+        seen.add(index)
+        operator, allocator = row[op], row[alloc]
+        network[0][operator] += eth
+        network[1][allocator] += eth
+        original[eth, operator, allocator] += 1
+        for i, key in enumerate((operator, allocator)):
+            if key and row[basis[i]] == "inferred":
+                inferred[i][eth, key] += 1
+        if (eth > 0 and row[prefix] in ("0x01", "0x02") and len(row[addr]) == 42
+                and row[addr] != "0x" + "0" * 40 and operator and allocator):
+            pools[row[addr], operator, allocator][int(row[prefix] == "0x02")].append(eth)
+        else:
+            fixed[eth, operator, allocator] += 1
+    require(len(seen) == expected, "Wrong number of validators")
+    base = select(original, network, names)
+    for i, role in enumerate(ROLES):
+        weights = Counter()
+        for (eth, key), n in inferred[i].items():
+            if eth >= base["cutoff"]:
+                weights[key] += eth * n * (base["drawn"] if eth == base["cutoff"] else base["tied"])
+        for row in base[role]:
+            row["inferred"] = weights[row["id"]]
+    models = {"snapshot": dict(base, moved=0, validators=expected)}
+    horizons, cases, window = rates()
+    for horizon in horizons:
+        end = date.fromisoformat(horizon)
+        if end <= as_of:
+            continue
+        for case, pace in cases.items():
+            for route, model in project(fixed, pools, network, names, as_of,
+                                        date.fromisoformat(window["heze"]), end, pace):
+                models[f"{route}-{case}-{horizon}"] = model
+    return dict(validators=expected, active=sum(network[0].values()), models=models,
+                horizons=horizons, rates=cases, window=window)
+
+
+def save(path, text):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(text, encoding="utf-8")
+    temp.replace(path)
+
+
+def build(snapshot=None):
+    HISTORY.mkdir(exist_ok=True)
+    paths = sorted(HISTORY.glob("????-??-??.json"))
+    latest = json.loads(paths[-1].read_text()) if paths else None
+    if snapshot and latest:
+        require(snapshot["epoch"] >= latest["epoch"] and
+                snapshot["generated"] >= latest["generated"], "Source older than latest saved snapshot")
+    day = snapshot or latest
+    require(day and "horizons" in day, "Refresh from a public release first")
+    require((day["horizons"], day.get("rates"), day.get("window")) == rates(), "Rebuild after updating projections")
+    horizons = [h for h in day["horizons"] if h > day["date"]]
+    routes = ["2048"] + [f"8192-{start}-{pct}" for start in STARTS for pct in BATCHES]
+    keys = ["snapshot"] + [f"{route}-{case}-{h}" for h in horizons for route in routes for case in CASES]
+    public = {**day, "horizons": horizons, "models": {
+        key: {k: v for k, v in day["models"][key].items() if k != "operator"} for key in keys}}
+    payload = json.dumps(public, separators=(",", ":")).replace("<", r"\u003c")
+    html = (ROOT / "template.html").read_text()
+    html = html.replace("__EIP_REVISION__", EIP_REVISION)
+    font = base64.b64encode((ROOT / "inter.woff2").read_bytes()).decode()
+    license_text = (ROOT / "INTER-LICENSE.txt").read_text()
+    html = html.replace("__FONT__", font).replace("__LICENSE__", license_text)
+    require("__HISTORY__" in html, "Missing template marker")
+    html = html.replace("__HISTORY__", payload)
+    if snapshot:
+        save(HISTORY / f"{day['date']}.json", json.dumps(snapshot, separators=(",", ":")) + "\n")
+    save(ROOT / "index.html", html)
+    print(f'Snapshot {day["date"]}, {len(html):,} characters')
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--offline", action="store_true", help="Render saved aggregates only")
+    source.add_argument("--release", type=Path, help="Local copy of a public Stakalytics release")
+    parser.add_argument("--max-age-days", type=int, help="Fail if the release is too old")
+    parser.add_argument("--check-spec", action="store_true", help="Check the reviewed EIP-8558 against upstream before building")
+    args = parser.parse_args()
+    if args.check_spec:
+        if args.offline:
+            parser.error("--check-spec needs network access")
+        check_spec()
+    snapshot = None if args.offline else release(args.release)
+    if args.max_age_days is not None:
+        if not snapshot:
+            parser.error("--max-age-days needs a release")
+        stamp = datetime.fromisoformat(snapshot["time"].replace("Z", "+00:00"))
+        age = (datetime.now(timezone.utc) - stamp).total_seconds()
+        require(0 <= age <= args.max_age_days * 86400, "Check the source release timestamp")
+    build(snapshot)

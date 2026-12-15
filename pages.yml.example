@@ -1,0 +1,47 @@
+name: Publish pq-orbit-diversity-sim
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: pq-orbit-diversity-sim
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  build:
+    if: github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check EIP-8558, fetch public data and test the dashboard
+        run: |
+          python3 -I build.py --check-spec --max-age-days 4
+          python3 -m unittest -v
+      - name: Stage the single page
+        run: |
+          mkdir _site
+          cp index.html _site/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish the verified artifact
+        id: deploy
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,6 @@
+__pycache__/
+/index.html
+/_site/
+
+# Local refreshes retain aggregates without publishing them.
+/history/*.json

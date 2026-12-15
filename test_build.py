@@ -1,0 +1,235 @@
+"""Offline regression checks for the public Orbit model."""
+import io
+import json
+import re
+import tempfile
+import unittest
+from collections import Counter
+from pathlib import Path
+from unittest.mock import patch
+
+import build
+
+ROUTES = ["2048"] + [f"8192-{start}-{pct}" for start in ("heze", "izar") for pct in (0, 50, 100)]
+
+
+class CoreTest(unittest.TestCase):
+    def test_spec_review(self):
+        for latest in (b"reviewed", b"changed"):
+            with self.subTest(latest=latest), patch("urllib.request.urlopen", side_effect=[
+                io.BytesIO(b"reviewed"), io.BytesIO(latest)
+            ]) as fetch:
+                if latest == b"reviewed":
+                    build.check_spec()
+                else:
+                    with self.assertRaisesRegex(ValueError, "EIP-8558 changed"):
+                        build.check_spec()
+                self.assertIn(f"/{build.EIP_REVISION}/EIPS/eip-8558.md", fetch.call_args_list[0].args[0])
+                self.assertIn("/master/EIPS/eip-8558.md", fetch.call_args_list[1].args[0])
+
+    def test_equal_boundary_probabilities(self):
+        # One seat left for three equal candidates. Lower balances get no weight.
+        rows = Counter({(100, "a", "x"): 1, (60, "b", "x"): 2,
+                        (60, "", "y"): 1, (32, "z", "x"): 1})
+        network = [Counter(a=100, b=120, z=32) + Counter({"": 60}), Counter(x=252, y=60)]
+        m = build.select(rows, network, {}, size=2)
+        self.assertEqual((m["cutoff"], m["drawn"], m["tied"], m["eth"]), (60, 1, 3, 160))
+        self.assertEqual([(r["id"], r["weight"], r["seats"]) for r in m["operator"]],
+                         [("a", 300, 3), ("b", 120, 2), ("", 60, 1)])
+        self.assertEqual([r["weight"] for r in m["allocator"]], [420, 60])
+
+    def test_packing_respects_all_three_boundaries(self):
+        pools = {("a", "x", "y"): ([32, 32, 32], [2000]),
+                 ("a", "x", "z"): ([32], []),
+                 ("a", "w", "y"): ([32], []),
+                 ("b", "x", "y"): ([32], [])}
+        fixed = Counter({(32, "", "y"): 2})
+        state, moved = build.ordinary_2048(pools, 192)
+        self.assertEqual(build.buckets_for(fixed, state), Counter({
+            (2032, "x", "y"): 1, (64, "x", "y"): 1, (32, "x", "z"): 1,
+            (32, "w", "y"): 1, (32, "x", "y"): 1, (32, "", "y"): 2}))
+        self.assertEqual(moved, 64)
+        self.assertEqual(fixed, Counter({(32, "", "y"): 2}))
+        for kwargs in (dict(budget_eth=1000), dict(batch_pct=100)):
+            final, _ = build.combine(pools, **kwargs)
+            for key, (legacy, compound) in pools.items():
+                self.assertEqual(sum(legacy)+sum(compound), sum(map(sum, final[key])))
+
+    def test_budget_is_proportional_and_label_independent(self):
+        pools = {("a", "x", "alpha"): ([32] * 4, [2048, 1024]),
+                 ("b", "y", "beta"): ([32] * 2, [])}
+        packed, moved = build.ordinary_2048(pools, 96)
+        self.assertEqual(moved, 96)
+        self.assertEqual(build.buckets_for(Counter(), packed), Counter({
+            (2048, "x", "alpha"): 1, (1088, "x", "alpha"): 1,
+            (32, "x", "alpha"): 2, (64, "y", "beta"): 1}))
+        self.assertEqual(build.ordinary_2048(pools, 0)[1], 0)
+        self.assertEqual(build.ordinary_2048(pools, 47)[1], 0)
+
+    def test_four_full_validators_use_three_source_balances(self):
+        key = ("a", "x", "alpha")
+        pools = {key: ([], [2048] * 4)}
+        for budget in (0, 2047, 2048, 6143, 6144, 8192):
+            out, info = build.combine(pools, budget_eth=budget)
+            n = min(3, budget // 2048)
+            self.assertEqual(info["eth"], 2048*n)
+            self.assertEqual(info["fullSources"], n)
+            self.assertEqual(sorted(out[key][1]), [2048]*(3-n) + [2048*(1+n)])
+        for pct, n in ((0, 0), (50, 1), (100, 3)):
+            out, info = build.combine(pools, batch_pct=pct)
+            self.assertEqual((info["sources"], info["eth"]), (n, n*2048))
+            self.assertEqual(info["potential"], 6144)
+        self.assertEqual(out[key], ([], [8192]))
+        self.assertEqual(pools[key], ([], [2048]*4))
+
+    def test_batch_has_no_new_targets_or_chains(self):
+        key = ("a", "x", "alpha")
+        pools = {key: ([32] * 4, [])}
+        out, info = build.combine(pools, batch_pct=100)
+        self.assertEqual(out, pools)
+        self.assertEqual(info["potential"], 0)
+        out, info = build.combine({key: ([32, 32], [8192, 8180, 2048, 2048])}, batch_pct=100)
+        self.assertEqual(sorted(out[key][1]), [4160, 8180, 8192])
+        self.assertEqual(info["eth"], 2112)
+        with self.assertRaises(ValueError):
+            build.combine(pools, batch_pct=100, budget_eth=1)
+
+    def test_days_after_heze_only(self):
+        # One labelled pool plus a fixed set large enough to select a core.
+        key = ("a", "x", "alpha")
+        pools = {key: ([], [2048]*4)}
+        fixed = Counter({(32, "x", "alpha"): build.SEATS})
+        total = 32 * build.SEATS + 8192
+        network = [Counter(x=total), Counter(alpha=total)]
+        for day in (1, 5, 6):
+            states = dict(build.project(fixed, pools, network, {}, build.date(2027, 3, day),
+                                        build.date(2027, 3, 5), build.date(2027, 3, 7), 2048))
+            early = states["8192-heze-0"]
+            self.assertEqual(early["after"]["eth"], (7-max(day, 5))*2048)
+            self.assertEqual(states["8192-izar-0"]["moved"], 0)
+            self.assertEqual(states["8192-izar-100"]["batch"]["eth"], 6144)
+            self.assertEqual(states["8192-heze-100"]["validators"], build.SEATS+1)
+
+    def test_network_benchmarks(self):
+        day = json.loads(max(build.HISTORY.glob("*.json")).read_text())
+        horizons, rates, window = build.rates()
+        self.assertEqual(set(rates), set(build.CASES))
+        self.assertEqual(rates["base"], round(window["sources"] * window["sourceETH"] / window["days"]))
+        self.assertLess(rates["base"], rates["optimistic"])
+        self.assertNotIn("targets", day)
+        self.assertNotIn("legacy", day)
+        for end in horizons:
+            days = (build.date.fromisoformat(end) - build.date.fromisoformat(day["date"])).days
+            for case, rate in rates.items():
+                for route in ROUTES:
+                    key = f"{route}-{case}-{end}"
+                    if days <= 0:
+                        self.assertNotIn(key, day["models"])
+                        continue
+                    m = day["models"][key]
+                    self.assertLessEqual(m["moved"], rate * days)
+                    self.assertGreaterEqual(m["moved"], 0)
+                    if route == "2048":
+                        continue
+                    _, start, pct = route.split("-")
+                    after = m["after"]
+                    batch = m["batch"]
+                    self.assertEqual(m["moved"], m["before"] + after["eth"])
+                    self.assertLessEqual(batch["eth"]*100, int(pct)*batch["potential"])
+                    baseline = day["models"][f"8192-{start}-0-{case}-{end}"]
+                    self.assertEqual(m["validators"] + batch["sources"], baseline["validators"])
+                    if pct == "100":
+                        self.assertEqual(batch["eth"], batch["potential"])
+                    if start == "izar":
+                        self.assertEqual(after["eth"], 0)
+                        if pct == "0":
+                            self.assertEqual(m["allocator"], day["models"][f"2048-{case}-{end}"]["allocator"])
+                    else:
+                        pre = max((build.date.fromisoformat(window["heze"]) -
+                                   build.date.fromisoformat(day["date"])).days, 0)
+                        self.assertLessEqual(m["before"], rate * pre)
+                        self.assertLessEqual(after["eth"], rate * (days-pre))
+
+    def test_single_fork_timeline(self):
+        day = json.loads((build.HISTORY / "2026-12-14.json").read_text())
+        models = day["models"]
+        self.assertEqual(day["window"]["heze"], "2027-05-01")
+        self.assertEqual(day["horizons"], ["2027-09-01"])
+        self.assertEqual(len(models), 15)
+        low = models["2048-base-2027-09-01"]
+        self.assertEqual(low, models["2048-optimistic-2027-09-01"])
+        self.assertEqual(low["eth"], 2048 * build.SEATS)
+        self.assertEqual(low["cutoff"], 2048)
+        weights = [r["weight"] for r in low["allocator"] if r["id"]]
+        self.assertLess(sum(weights[:3])*3, low["eth"]*low["tied"]*2)
+        self.assertGreaterEqual(sum(weights[:4])*3, low["eth"]*low["tied"]*2)
+
+    def test_reject_incomplete_download(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            manifest = dict(format="stakalytics-treemap-dataset/2",
+                            measure="effective_balance_eth", licence="CC-BY-4.0",
+                            through_epoch=0, through_time="2020-12-01T12:00:23Z",
+                            files=[dict(name="entities.csv", sha256="wrong")])
+            (path / "manifest.json").write_text(json.dumps(manifest))
+            (path / "entities.csv").write_text("")
+            with self.assertRaisesRegex(ValueError, "Checksum"):
+                build.release(path)
+
+    def test_history(self):
+        for path in build.HISTORY.glob("*.json"):
+            day = json.loads(path.read_text())
+            self.assertEqual(day["date"], path.stem)
+            self.assertFalse(re.search(r'0x[0-9a-f]{40}', path.read_text(), re.I))
+            for scenario, m in day["models"].items():
+                for role in build.ROLES:
+                    groups = m[role]
+                    self.assertEqual(sum(r["seats"] for r in groups), build.SEATS * m["tied"])
+                    self.assertEqual(sum(r["weight"] for r in groups), m["eth"] * m["tied"])
+                    for row in groups:
+                        self.assertLessEqual(row["weight"], row["network"] * m["tied"])
+                        if scenario == "snapshot":
+                            self.assertLessEqual(row["inferred"], row["weight"])
+
+    def test_offline_page_and_stale_release(self):
+        with patch.object(build, "save") as save:
+            build.build()
+            self.assertEqual(save.call_args.args[1], (build.ROOT / "index.html").read_text())
+            embedded = re.search(r'id="data">(.*?)</script>', save.call_args.args[1])
+            day = json.loads(embedded[1])
+            self.assertEqual(day["date"], max(p.stem for p in build.HISTORY.glob("*.json")))
+            expected = {"snapshot"}
+            for end in day["horizons"]:
+                self.assertGreater(end, day["date"])
+                expected.update(f"{cap}-{case}-{end}" for cap in ROUTES for case in build.CASES)
+            self.assertNotIn("Export CSV", save.call_args.args[1])
+            self.assertIn(f"/blob/{build.EIP_REVISION}/EIPS/eip-8558.md", save.call_args.args[1])
+            self.assertNotIn("__EIP_REVISION__", save.call_args.args[1])
+            self.assertEqual(set(day["models"]), expected)
+            for key, model in day["models"].items():
+                self.assertNotIn("operator", model)
+                cap = 2048 if key == "snapshot" else int(key.split("-")[0])
+                self.assertLessEqual(model["eth"], min(build.SEATS * cap, day["active"]))
+                self.assertLessEqual(model["validators"], day["validators"])
+                self.assertGreaterEqual(model["validators"], build.SEATS)
+            save.reset_mock()
+            with self.assertRaisesRegex(ValueError, "older"):
+                build.build({"epoch": 0, "generated": "2020-12-01"})
+            save.assert_not_called()
+
+    def test_projection_expiry(self):
+        day = json.loads(max(build.HISTORY.glob("*.json")).read_text())
+        for i, end in enumerate(day["horizons"]):
+            day["date"] = end
+            with patch.object(build, "save") as save:
+                build.build(day)
+                embedded = re.search(r'id="data">(.*?)</script>', save.call_args.args[1])
+                public = json.loads(embedded[1])
+                remaining = day["horizons"][i+1:]
+                self.assertEqual(public["horizons"], remaining)
+                self.assertEqual(set(public["models"]), {"snapshot"} | {
+                    f"{cap}-{case}-{h}" for cap in ROUTES for case in build.CASES for h in remaining})
+
+
+if __name__ == "__main__":
+    unittest.main()
