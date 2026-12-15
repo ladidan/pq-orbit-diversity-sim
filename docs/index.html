@@ -430,7 +430,7 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <button data-cap="2048" aria-pressed="true" data-help="Today, up to 2,048 ETH per validator can count toward a vote. Across 6,144 core validators, that adds up to 12.58M ETH.">2,048 ETH</button>
 <button data-cap="8192" aria-pressed="false" disabled>8,192 ETH</button>
 </div></div>
-<div class="timeline"><div class="field">Assumed fork dates <span id="year"></span></div>
+<div class="timeline"><div class="field"><button type="button" class="help" data-help="These are target dates for the simulation. The actual fork dates may change.">Targeted fork dates</button> <span id="year"></span></div>
 <div class="milestones"><span>Heze <b id="hezeDate"></b></span><span aria-hidden="true">→</span><span>Izar <b id="izarDate"></b></span></div></div>
 <div id="fork" hidden>
 <div>
@@ -810,9 +810,9 @@ function render(){
  const heze=shortDay(win.heze);
  const glamsterdam=dateText({time:win.glamsterdam+'T00:00:00Z'});
  const allowance=current.date<win.glamsterdam
-  ?fmt(optimistic)+' ETH a day before Glamsterdam (assumed '+glamsterdam+'), then '+fmt(win.postGloas)+' ETH a day'
+  ?fmt(optimistic)+' ETH a day before Glamsterdam (targeted for '+glamsterdam+'), then '+fmt(win.postGloas)+' ETH a day'
   :fmt(win.postGloas)+' ETH a day';
- $('forkMethod').textContent=!horizon?'The assumed Izar date has passed. Only observed balances are shown.':'The simulation assumes Heze (H*) on '+dateText({time:win.heze+'T00:00:00Z'})+' and Izar (I*) on '+target+'. The draft ties the higher cap to the PQ fork. Starting at H* is an alternative.';
+ $('forkMethod').textContent=!horizon?'The target date for Izar has passed. Only observed balances are shown.':'The simulation targets Heze (H*) on '+dateText({time:win.heze+'T00:00:00Z'})+' and Izar (I*) on '+target+'. The draft ties the higher cap to the PQ fork. Starting at H* is an alternative.';
  if(high){
   for(const b of document.querySelectorAll('[data-start]')){
    const early=b.dataset.start==='heze';
