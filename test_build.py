@@ -121,7 +121,8 @@ class CoreTest(unittest.TestCase):
         network = [Counter(x=total), Counter(alpha=total)]
         for day in (1, 5, 6):
             states = dict(build.project(fixed, pools, network, {}, build.date(2027, 3, day),
-                                        build.date(2027, 3, 5), build.date(2027, 3, 7), 2048))
+                                        build.date(2027, 3, 5), build.date(2027, 3, 7), 2048,
+                                        build.date(2027, 1, 26), 2048))
             early = states["8192-heze-0"]
             self.assertEqual(early["after"]["eth"], (7-max(day, 5))*2048)
             self.assertEqual(states["8192-izar-0"]["moved"], 0)
@@ -130,7 +131,10 @@ class CoreTest(unittest.TestCase):
 
     def test_network_benchmarks(self):
         day = json.loads(max(build.HISTORY.glob("*.json")).read_text())
-        horizons, rates, window = build.rates()
+        horizons, rates, window = build.rates(day["active"])
+        start = build.date.fromisoformat(day["date"])
+        fork = build.date.fromisoformat(window["glamsterdam"])
+        heze = build.date.fromisoformat(window["heze"])
         self.assertEqual(set(rates), set(build.CASES))
         self.assertEqual(rates["base"], round(window["sources"] * window["sourceETH"] / window["days"]))
         self.assertLess(rates["base"], rates["optimistic"])
@@ -139,34 +143,59 @@ class CoreTest(unittest.TestCase):
         for end in horizons:
             days = (build.date.fromisoformat(end) - build.date.fromisoformat(day["date"])).days
             for case, rate in rates.items():
+                after_rate = rate if case == "base" else window["postGloas"]
+                finish = build.date.fromisoformat(end)
+                split = max(start, heze)
                 for route in ROUTES:
                     key = f"{route}-{case}-{end}"
                     if days <= 0:
                         self.assertNotIn(key, day["models"])
                         continue
                     m = day["models"][key]
-                    self.assertLessEqual(m["moved"], rate * days)
+                    self.assertLessEqual(m["moved"], build.consolidation_budget(start, finish, fork, rate, after_rate))
                     self.assertGreaterEqual(m["moved"], 0)
                     if route == "2048":
                         continue
-                    _, start, pct = route.split("-")
+                    _, cap_start, pct = route.split("-")
                     after = m["after"]
                     batch = m["batch"]
                     self.assertEqual(m["moved"], m["before"] + after["eth"])
                     self.assertLessEqual(batch["eth"]*100, int(pct)*batch["potential"])
-                    baseline = day["models"][f"8192-{start}-0-{case}-{end}"]
+                    baseline = day["models"][f"8192-{cap_start}-0-{case}-{end}"]
                     self.assertEqual(m["validators"] + batch["sources"], baseline["validators"])
                     if pct == "100":
                         self.assertEqual(batch["eth"], batch["potential"])
-                    if start == "izar":
+                    if cap_start == "izar":
                         self.assertEqual(after["eth"], 0)
                         if pct == "0":
                             self.assertEqual(m["allocator"], day["models"][f"2048-{case}-{end}"]["allocator"])
                     else:
-                        pre = max((build.date.fromisoformat(window["heze"]) -
-                                   build.date.fromisoformat(day["date"])).days, 0)
-                        self.assertLessEqual(m["before"], rate * pre)
-                        self.assertLessEqual(after["eth"], rate * (days-pre))
+                        self.assertLessEqual(m["before"], build.consolidation_budget(start, split, fork, rate, after_rate))
+                        self.assertLessEqual(after["eth"], build.consolidation_budget(split, finish, fork, rate, after_rate))
+
+    def test_glamsterdam_churn(self):
+        _, rates, window = build.rates(44_292_283)
+        self.assertEqual(rates, {"base": 67055, "optimistic": 94275})
+        self.assertEqual(window["postGloas"], 151875)
+        for start, end, expected in ((24, 26, 2*94275), (25, 27, 94275+151875),
+                                     (26, 28, 2*151875), (27, 27, 0), (27, 29, 2*151875)):
+            self.assertEqual(build.consolidation_budget(
+                build.date(2027, 1, start), build.date(2027, 1, end),
+                build.date(2027, 1, 26), 94275, 151875), expected)
+        self.assertEqual(build.rates(44_292_283+65536)[2]["postGloas"], 151875+225)
+
+    def test_probability_without_replacement(self):
+        self.assertAlmostEqual(build.draw_probability(4, 2, 2, 2), 1/6)
+        self.assertAlmostEqual(build.draw_probability(4, 2, 2, 1), 5/6)
+        self.assertEqual(build.draw_probability(4, 2, 3, 1), 1)
+        self.assertEqual(build.draw_probability(4, 2, 3, 3), 0)
+        model = dict(tied=9000, drawn=6144, allocator=[
+            dict(id=str(i), seats=n*6144) for i, n in enumerate((3000, 1500, 1500, 1500, 1500))])
+        odds = build.close_draws(model)
+        self.assertEqual([odds[k]["required"] for k in ("third", "half", "twoThirds")],
+                         [2049, 3073, 4096])
+        self.assertEqual(build.close_draws(dict(model, drawn=6143)), {})
+        self.assertEqual(build.close_draws(dict(model, tied=6144)), {})
 
     def test_single_fork_timeline(self):
         day = json.loads((build.HISTORY / "2026-12-14.json").read_text())
@@ -178,6 +207,10 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(low, models["2048-optimistic-2027-09-01"])
         self.assertEqual(low["eth"], 2048 * build.SEATS)
         self.assertEqual(low["cutoff"], 2048)
+        odds = build.close_draws(low)["twoThirds"]
+        self.assertEqual((odds["groups"], odds["candidates"], odds["required"]), (3, 6341, 4096))
+        self.assertAlmostEqual(odds["chance"], 0.3747805664214, places=9)
+        self.assertEqual(models["8192-heze-0-optimistic-2027-09-01"]["eth"], 29_829_066)
         weights = [r["weight"] for r in low["allocator"] if r["id"]]
         self.assertLess(sum(weights[:3])*3, low["eth"]*low["tied"]*2)
         self.assertGreaterEqual(sum(weights[:4])*3, low["eth"]*low["tied"]*2)

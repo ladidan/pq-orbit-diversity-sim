@@ -99,21 +99,25 @@ def release(folder=None):
     return result
 
 
-def rates():
-    """Frozen network-wide benchmarks from public requests and beacon state."""
+def rates(active_eth):
+    """Compare historical demand with the churn limits at snapshot stake."""
     with (ROOT / "projections.csv").open() as f:
         row, = csv.DictReader(f)
     start, end = (date.fromisoformat(row[k]) for k in ("window_start", "window_end"))
     days = (end - start).days + 1
     izar = date.fromisoformat(row["assumed_izar"])
     heze = date.fromisoformat(row["assumed_heze"])
-    require(days > 0 and end < heze < izar, "Invalid projection dates")
+    glamsterdam = date.fromisoformat(row["assumed_glamsterdam"])
+    require(days > 0 and end < glamsterdam < heze < izar, "Invalid projection dates")
     base = round(int(row["merge_sources"]) * int(row["eth_per_source"]) / days)
-    optimistic = int(row["churn_eth_per_day"])
+    # Before Gloas, activation/exit churn is subtracted. EIP-8061 separates the budgets.
+    epoch_limit = active_eth // 65536
+    optimistic = max(0, epoch_limit - 256) * 225
     require(0 < base < optimistic, "Review consolidation benchmarks")
     return [izar.isoformat()], dict(base=base, optimistic=optimistic), dict(
         start=start.isoformat(), end=end.isoformat(), days=days, sources=int(row["merge_sources"]),
-        sourceETH=int(row["eth_per_source"]), heze=heze.isoformat())
+        sourceETH=int(row["eth_per_source"]), heze=heze.isoformat(),
+        glamsterdam=glamsterdam.isoformat(), postGloas=epoch_limit * 225)
 
 
 def buckets_for(fixed, pools):
@@ -222,20 +226,27 @@ def combine(pools, *, budget_eth=None, batch_pct=None):
     return result, dict(eth=moved, sources=sources, fullSources=full_sources, potential=potential)
 
 
-def project(fixed, pools, network, names, as_of, heze, end, pace):
+def consolidation_budget(start, end, glamsterdam, before_rate, after_rate):
+    """Ordinary churn for [start, end), using whole days as for Heze and Izar."""
+    split = min(end, max(start, glamsterdam))
+    return (split - start).days * before_rate + (end - split).days * after_rate
+
+
+def project(fixed, pools, network, names, as_of, heze, end, pace, glamsterdam, after_rate):
     """Keep a single 2,048 control and compare early and fork-only cap changes."""
-    days = (end - as_of).days
-    require(days > 0 and heze < end, "Invalid timeline")
-    low, moved = ordinary_2048(pools, days * pace)
+    require(as_of < end and heze < end, "Invalid timeline")
+    split = max(as_of, heze)
+    before_budget = consolidation_budget(as_of, split, glamsterdam, pace, after_rate)
+    after_budget = consolidation_budget(split, end, glamsterdam, pace, after_rate)
+    low, moved = ordinary_2048(pools, before_budget + after_budget)
     def score(state, ordinary, **extra):
         buckets = buckets_for(fixed, state)
         return dict(select(buckets, network, names), validators=sum(buckets.values()),
                     moved=ordinary, **extra)
     yield "2048", score(low, moved)
 
-    before_days = max(0, (heze - as_of).days)
-    early, pre = ordinary_2048(pools, before_days * pace)
-    early, high = combine(early, budget_eth=(days - before_days) * pace)
+    early, pre = ordinary_2048(pools, before_budget)
+    early, high = combine(early, budget_eth=after_budget)
     for start in STARTS:
         if start == "heze":
             state, before, after = early, pre, high
@@ -324,17 +335,63 @@ def aggregate(rows, names, expected, as_of):
         for row in base[role]:
             row["inferred"] = weights[row["id"]]
     models = {"snapshot": dict(base, moved=0, validators=expected)}
-    horizons, cases, window = rates()
+    active = sum(network[0].values())
+    horizons, cases, window = rates(active)
+    glamsterdam = date.fromisoformat(window["glamsterdam"])
     for horizon in horizons:
         end = date.fromisoformat(horizon)
         if end <= as_of:
             continue
         for case, pace in cases.items():
+            after_rate = window["postGloas"] if case == "optimistic" else pace
             for route, model in project(fixed, pools, network, names, as_of,
-                                        date.fromisoformat(window["heze"]), end, pace):
+                                        date.fromisoformat(window["heze"]), end, pace,
+                                        glamsterdam, after_rate):
                 models[f"{route}-{case}-{horizon}"] = model
-    return dict(validators=expected, active=sum(network[0].values()), models=models,
+    return dict(validators=expected, active=active, models=models,
                 horizons=horizons, rates=cases, window=window)
+
+
+def draw_probability(population, candidates, seats, required):
+    """Hypergeometric upper tail for a fixed group, sampled without replacement."""
+    if required <= max(0, seats - (population - candidates)):
+        return 1.0
+    if required > min(candidates, seats):
+        return 0.0
+
+    def log_choose(n, k):
+        return math.lgamma(n + 1) - math.lgamma(k + 1) - math.lgamma(n - k + 1)
+
+    normalizer = log_choose(population, seats)
+    return min(1.0, math.fsum(
+        math.exp(log_choose(candidates, k) + log_choose(population - candidates, seats - k) - normalizer)
+        for k in range(required, min(candidates, seats) + 1)
+    ))
+
+
+def close_draws(model):
+    """Show a probability near a threshold only when all seats are tied."""
+    tied, drawn = model["tied"], model["drawn"]
+    if drawn != SEATS or tied <= drawn:
+        return {}
+    # Seats store expected counts multiplied by tied. Each tied key contributes drawn.
+    totals = []
+    count = 0
+    for row in model["allocator"]:
+        if row["id"]:
+            count += row["seats"] // drawn
+            totals.append(count)
+    odds = {}
+    for key, num, den, inclusive in (("third", 1, 3, False), ("half", 1, 2, False),
+                                     ("twoThirds", 2, 3, True)):
+        groups, candidates = min(enumerate(totals, 1), key=lambda x: abs(x[1]*den - tied*num))
+        if abs(candidates*den - tied*num)*100 >= tied*den:
+            continue
+        required = (drawn*num + den - 1)//den if inclusive else drawn*num//den + 1
+        chance = draw_probability(tied, candidates, drawn, required)
+        if 0 < chance < 1:
+            odds[key] = dict(groups=groups, candidates=candidates, required=required, chance=chance)
+    return odds
 
 
 def save(path, text):
@@ -354,12 +411,14 @@ def build(snapshot=None):
             snapshot["ethUsd"] = latest["ethUsd"]
     day = snapshot or latest
     require(day and "horizons" in day, "Refresh from a public release first")
-    require((day["horizons"], day.get("rates"), day.get("window")) == rates(), "Rebuild after updating projections")
+    require((day["horizons"], day.get("rates"), day.get("window")) == rates(day["active"]), "Rebuild after updating projections")
     horizons = [h for h in day["horizons"] if h > day["date"]]
     routes = ["2048"] + [f"8192-{start}-{pct}" for start in STARTS for pct in BATCHES]
     keys = ["snapshot"] + [f"{route}-{case}-{h}" for h in horizons for route in routes for case in CASES]
     public = {**day, "horizons": horizons, "models": {
         key: {k: v for k, v in day["models"][key].items() if k != "operator"} for key in keys}}
+    for model in public["models"].values():
+        model["drawOdds"] = close_draws(model)
     payload = json.dumps(public, separators=(",", ":")).replace("<", r"\u003c")
     html = (ROOT / "template.html").read_text()
     html = html.replace("__EIP_REVISION__", EIP_REVISION)

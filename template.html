@@ -412,9 +412,10 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <p id="tie"></p>
 <details><summary>How does a validator get in?</summary>
 <p>pq-orbit ranks eligible validators by effective balance, the ETH that counts toward a vote. The simulation assumes all active validators register and qualify because the data doesn’t flag exits or slashings.</p>
-<p>For the first core, the simulation averages over possible draws among validators tied at the cutoff. The actual draw could differ. In later epochs, pq-orbit gives existing members priority and limits new entries.</p></details>
+<p>For the first core, the simulation averages over possible draws among validators tied at the cutoff. When all seats are tied, the odds near a threshold describe how often a fixed group reaches it in a random draw without replacement. In later epochs, pq-orbit gives existing members priority and limits new entries.</p></details>
 <details><summary>How do the projections work?</summary>
 <p id="caseMethod"></p>
+<p id="churnMethod"></p>
 <p>Until the cap rises, 0x01 validators can consolidate into balances of up to 2,048 ETH. With the higher cap, existing compounding validators can also consolidate. Through the regular queue, combining four 2,048 ETH validators uses 6,144 ETH of churn. One validator keeps its balance and receives the other three.</p>
 <p>Each group gets a share of the allowance proportional to its eligible stake. The model assumes permission to consolidate whole validators that share a withdrawal address, operator and allocator. Total stake and unlabelled balances stay fixed.</p></details>
 <details><summary>How do mass consolidations work?</summary>
@@ -425,7 +426,8 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <details><summary>Whose votes count?</summary>
 <p>Thresholds use the sum of allocator shares before rounding. The total includes all core ETH, even stake with no known allocator. Labels reveal little about where validators run or who holds the keys.</p>
 <p>Finality uses the current core. To choose the latest block, Ethereum looks at who was in the core at the last justified checkpoint. A validator that left the core since then can still have its latest orbit vote count.</p></details>
-<details><summary>Data &amp; sources</summary><p id="provenance"></p><p id="quoteSource" hidden><a id="quoteLink">Coinbase ETH/USD ↗</a></p>
+<details><summary>Data &amp; sources</summary><p id="provenance"></p>
+<p><a href="https://eips.ethereum.org/EIPS/eip-8061">EIP-8061 consolidation limits ↗</a> · <a href="https://ethereum.org/roadmap/glamsterdam/">Glamsterdam target date ↗</a></p><p id="quoteSource" hidden><a id="quoteLink">Coinbase ETH/USD ↗</a></p>
 <p><a href="https://pintail.xyz/staking/treemap/data/dataset/README.md">Stakalytics data dictionary ↗</a> · <a href="https://github.com/ethereum/EIPs/blob/__EIP_REVISION__/EIPS/eip-8558.md">Draft EIP-8558 ↗</a> · <a href="https://github.com/ethereum/pm/blob/5aafd2eaa8931f26f14743bfee770b25185cc229/.github/ACDbot/artifacts/pqcl/2026-12-15_010/transcript_corrected.vtt#L3133-L3213">PQ-CL discussion ↗</a></p></details>
 </article></dialog>
 <div id="hint" role="tooltip" hidden></div>
@@ -470,11 +472,11 @@ $('theme').onclick=()=>{
 };
 const identity=new Map(current.models.snapshot.allocator.filter(r=>r.id).slice(0,6).map((r,i)=>[r.id,i]));
 const levels=[
- {label:'> ⅓',name:'Stall finality',tone:'var(--ice)',num:1,den:3,
+ {key:'third',target:'exceeding one third',label:'> ⅓',name:'Stall finality',tone:'var(--ice)',num:1,den:3,
   info:'If more than a third of core stake stops voting, the rest can’t reach two thirds. Blocks can still arrive while finality stalls.'},
- {label:'> ½',name:'Fork choice',tone:'var(--mint)',num:1,den:2,
+ {key:'half',target:'exceeding half',label:'> ½',name:'Fork choice',tone:'var(--mint)',num:1,den:2,
   info:'A majority can tip the choice between competing blocks. Timing, a temporary boost for a timely block and past checkpoints still limit which blocks can be replaced.'},
- {label:'≥ ⅔',name:'Finalize',tone:'var(--gold)',num:2,den:3,
+ {key:'twoThirds',target:'reaching two thirds',label:'≥ ⅔',name:'Finalize',tone:'var(--gold)',num:2,den:3,
   info:'Two thirds can supply enough votes to finalize checkpoints over successive rounds. Validators who help finalize conflicting chains risk losing stake.'}
 ];
 let selected=-1, pinned=-1;
@@ -633,22 +635,23 @@ function renderLevels(){
   const t=results[i],open=i===selected, names=t.members.map(r=>safe(short(r)));
   const inferred=t.members.filter(r=>r.inferred===r.weight).map(r=>safe(short(r)));
   const evidence=inferred.length?'<p>Stakalytics estimates the entire share shown for '+inferred.join(', ')+'.</p>':'';
-  // When every seat is tied, the top groups can fall either side of a threshold.
-  let note='';
-  if(model.drawn===6144&&model.tied>model.drawn&&t.count){
-   const prev=t.part-t.members.at(-1).weight/divisor(model);
-   const count=level.num/level.den-prev<t.part-level.num/level.den?t.count-1:t.count;
-   const share=count===t.count?t.part:prev;
-   if(count>0&&Math.abs(share-level.num/level.den)<.01){
-    note='<p class="near">The top '+count+' average '+pct(share)+'. A different draw could change this count.</p>';
-   }
+  const odds=model.drawOdds[level.key];
+  let note='',drawDetail='';
+  if(odds){
+   const leaders=named.slice(0,odds.groups).map(r=>safe(short(r)));
+   const who=leaders.length<=3?new Intl.ListFormat('en').format(leaders):'The top '+odds.groups+' allocators';
+   const chance=odds.chance<0.0005?'less than a 0.1%':odds.chance>=0.9995?'more than a 99.9%':'a '+pct(odds.chance,1);
+   note='<p class="near">'+who+(odds.groups===1?' has ':' have ')+
+    chance+' chance of '+level.target+' of core stake in the draw.</p>';
+   drawDetail='<p>The count above uses expected shares. The '+(odds.groups===1?'largest allocator accounts':'top '+odds.groups+' allocators account')+
+    ' for '+fmt(odds.candidates)+' of the '+fmt(model.tied)+' tied validators. The threshold is '+fmt(odds.required)+' of the '+fmt(model.drawn)+' seats.</p>';
   }
   const summary=names.length>3?names.slice(0,2).join(', ')+' + '+(names.length-2)+' more':names.join(', ');
   return '<div class="level" style="--tone:'+level.tone+'">'+
    '<button aria-expanded="'+open+'" aria-controls="detail'+i+'"><span class="between"><span class="row"><span class="pill">'+level.label+'</span><strong>'+level.name+'</strong></span>'+
    '<span class="row"><b>'+(t.count?t.count+' '+role+(t.count>1?'s':''):'Unreached')+'</b>'+arrow+'</span></span>'+
    '<span class="between line"><span>'+(summary||'All named groups')+'</span><span>'+pct(t.part)+'</span></span></button>'+note+
-   '<div class="detail" id="detail'+i+'" '+(open?'':'hidden')+'><p>'+(names.length?names.join(' · '):'Named stake falls short.')+'</p><p>'+eth(model.eth*level.num/level.den)+' ETH at this threshold, or '+pct(model.eth*level.num/level.den/current.active)+' of all active stake.</p><p>'+level.info+'</p>'+evidence+'</div></div>';
+   '<div class="detail" id="detail'+i+'" '+(open?'':'hidden')+'><p>'+(names.length?names.join(' · '):'Named stake falls short.')+'</p><p>'+eth(model.eth*level.num/level.den)+' ETH at this threshold, or '+pct(model.eth*level.num/level.den/current.active)+' of all active stake.</p><p>'+level.info+'</p>'+drawDetail+evidence+'</div></div>';
  }).join('');
  $('markers').querySelectorAll('button').forEach((b,i)=>b.dataset.help=levels[i].name+'. '+levels[i].info);
  $('levels').querySelectorAll('button').forEach((b,i)=>{
@@ -714,6 +717,10 @@ function render(){
  $('capStatus').textContent=cap===2048?'· Current':'· Hypothetical';
  const {base,optimistic}=current.rates,win=current.window;
  const heze=shortDay(win.heze);
+ const glamsterdam=dateText({time:win.glamsterdam+'T00:00:00Z'});
+ const allowance=current.date<win.glamsterdam
+  ?fmt(optimistic)+' ETH a day before Glamsterdam (assumed '+glamsterdam+'), then '+fmt(win.postGloas)+' ETH a day'
+  :fmt(win.postGloas)+' ETH a day';
  $('forkMethod').textContent=!horizon?'The assumed Izar date has passed. Only observed balances are shown.':'The simulation assumes Heze (H*) on '+dateText({time:win.heze+'T00:00:00Z'})+' and Izar (I*) on '+target+'. The draft ties the higher cap to the PQ fork. Starting at H* is an alternative.';
  if(high){
   for(const b of document.querySelectorAll('[data-start]')){
@@ -728,7 +735,7 @@ function render(){
   $('flows').dataset.help=fmt(model.before)+' ETH moved under the 2,048 cap and '+fmt(model.after.eth)+' ETH under the higher cap before I*. At I*, '+fmt(model.batch.sources)+' validators move '+fmt(model.batch.eth)+' ETH. The same ETH can move in both stages.';
  }
  document.querySelector('[data-case="base"]').dataset.help='What if consolidations continue at the pace observed over '+win.days+' days? That’s about '+fmt(base)+' ETH a day across Ethereum.';
- document.querySelector('[data-case="optimistic"]').dataset.help='What if validators use the full daily consolidation allowance? That’s '+fmt(optimistic)+' ETH a day, the limit at the start of the model.';
+ document.querySelector('[data-case="optimistic"]').dataset.help='Optimistic uses the full consolidation limit of '+allowance+'. These limits assume EIP-8061.';
  const limit=6144*cap,room=limit-model.eth;
  const sameVolume=!observed&&!high&&current.models['2048-base-'+horizon].moved===current.models['2048-optimistic-'+horizon].moved;
  const explanation=sameVolume?'Both scenarios consolidate the same amount of ETH under this cap.':room===0?'All 6,144 seats are at the cap. Further consolidations can still change who gets a seat.':
@@ -763,7 +770,8 @@ function render(){
  $('stats').innerHTML=stats.map(([icon,label,value,unit,help,extra=''])=>'<button class="stat" data-help="'+safe(help)+'"><span class="row"><svg><use href="#'+icon+'"/></svg><span>'+label+'</span></span><span class="value">'+value+'<span class="unit">'+unit+'</span>'+extra+'</span></button>').join('');
  renderLevels();legend();
  $('tie').textContent='The 6,144 largest eligible validators get in. '+tie;
- $('caseMethod').textContent='Base uses '+fmt(base)+' ETH a day. The estimate uses '+fmt(win.sources)+' completed or pending consolidations over the '+win.days+' days through '+win.end+', assuming '+win.sourceETH+' ETH per source validator. Optimistic uses the full daily limit of '+fmt(optimistic)+' ETH measured the next day. Both rates stay fixed.';
+ $('caseMethod').textContent='Base uses '+fmt(base)+' ETH a day. The estimate uses '+fmt(win.sources)+' completed or pending consolidations over the '+win.days+' days through '+win.end+', assuming '+win.sourceETH+' ETH per source validator.';
+ $('churnMethod').textContent='Optimistic uses the full consolidation limit of '+allowance+'. The model assumes EIP-8061 takes effect at Glamsterdam and holds active stake fixed. Unused capacity doesn’t carry over when the balance cap rises.';
  $('source').textContent='Epoch '+fmt(current.epoch)+' · '+dateText(current)+' · '+current.time.slice(11,16)+' UTC';
  $('provenance').textContent=$('source').textContent+' · '+fmt(current.validators)+' active validators · '+fmt(current.active)+' ETH. Stakalytics '+current.commit.slice(0,10)+'.';
 }
