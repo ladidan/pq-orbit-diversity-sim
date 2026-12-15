@@ -605,7 +605,7 @@ function legend(){
   const inferred=g.rows.reduce((n,r)=>n+(r.inferred||0),0)/model.tied;
   const seats=g.rows.reduce((n,r)=>n+r.seats,0)/model.tied;
   const projected=scenario!=='snapshot';
-  const lines=[(projected?'Projected core stake: ':'Core stake: ')+fmt(amount)+' ETH',
+  const lines=[(projected?'Projected core stake: ':'Core stake: ')+volume(amount)+' ETH',
    'Expected core seats: '+seatCount(seats)];
   if(projected){
    const ids=new Set(g.rows.map(r=>r.id));
@@ -710,7 +710,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')hideHint()});
 window.addEventListener('scroll',hideHint);
 window.addEventListener('resize',hideHint);
 const shortDay=day=>new Date(day+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
-const volume=n=>n<100000?fmt(n):eth(n);
+const volume=n=>n<100000?fmt(n):n<999500?fmt(n/1000)+'k':eth(n);
 $('cases').hidden=!horizon;
 if(horizon){
  $('year').textContent=horizon.slice(0,4);
@@ -752,15 +752,15 @@ function render(){
   document.querySelector('[data-batch="50"]').dataset.help='At Izar, consolidate up to half of the '+total+' that can still move. Here, '+fmt(half.sources)+' validators transfer '+volume(half.eth)+' ETH.';
   document.querySelector('[data-batch="100"]').dataset.help='At 100%, '+fmt(possible.sources)+' of the '+fmt(remaining)+' validators left before Izar transfer their balances. That moves the full '+total+'.';
   $('flows').innerHTML='<span>Before Izar</span><b>'+volume(model.moved)+' ETH</b><br><span>At Izar</span><b>'+volume(model.batch.eth)+' ETH</b>';
-  $('flows').dataset.help=fmt(model.before)+' ETH moved under the 2,048 cap and '+fmt(model.after.eth)+' ETH under the higher cap before I*. At I*, '+fmt(model.batch.sources)+' validators move '+fmt(model.batch.eth)+' ETH. The same ETH can move in both stages.';
+  $('flows').dataset.help=fmt(model.before)+' ETH moved under the 2,048 cap and '+volume(model.after.eth)+' ETH under the higher cap before I*. At I*, '+fmt(model.batch.sources)+' validators move '+volume(model.batch.eth)+' ETH. The same ETH can move in both stages.';
  }
  document.querySelector('[data-case="base"]').dataset.help='What if consolidations continue at the pace observed over '+win.days+' days? That’s about '+fmt(base)+' ETH a day across Ethereum.';
  document.querySelector('[data-case="optimistic"]').dataset.help='Optimistic uses the full consolidation limit of '+allowance+'. These limits assume EIP-8061.';
  const limit=6144*cap,room=limit-model.eth;
  const sameVolume=!observed&&!high&&current.models['2048-base-'+horizon].moved===current.models['2048-optimistic-'+horizon].moved;
  const explanation=sameVolume?'Both scenarios consolidate the same amount of ETH under this cap.':room===0?'All 6,144 seats are at the cap. Further consolidations can still change who gets a seat.':
-  room/limit<.01?'Only '+fmt(room)+' ETH of room remains across all 6,144 seats.':
-  'The core gains '+fmt(model.eth-current.models.snapshot.eth)+' ETH compared with the snapshot.';
+  room/limit<.01?'Only '+volume(room)+' ETH of room remains across all 6,144 seats.':
+  'The core gains '+volume(model.eth-current.models.snapshot.eth)+' ETH compared with the snapshot.';
  if(observed){
   $('scenarioText').innerHTML='<b>Observed balances</b> Choose Base or Optimistic to try the 8,192 ETH cap.';
  }else if(high){
@@ -782,8 +782,8 @@ function render(){
  const usd=estimate?'<span class="usd">≈ '+estimate+'</span>':'';
  const cutoffHelp=fmt(model.drawn)+' of '+fmt(model.tied)+' validators at this balance get a seat.'+(estimate?' About '+estimate+' at snapshot prices.':'');
  const stats=[
-  ['pie','Active stake in core',pct(model.eth/current.active),'','The core holds '+fmt(model.eth)+' of the '+fmt(current.active)+' ETH staked across Ethereum. The voting thresholds use only the ETH in the core.'],
-  ['layers','Core seats','6,144','','Each seat goes to one validator. At '+fmt(cap)+' ETH per validator, the core can hold up to '+fmt(limit)+' ETH. Votes carry more weight when backed by more ETH.'],
+  ['pie','Active stake in core',pct(model.eth/current.active),'','The core holds '+volume(model.eth)+' of the '+volume(current.active)+' ETH staked across Ethereum. The voting thresholds use only the ETH in the core.'],
+  ['layers','Core seats','6,144','','Each seat goes to one validator. At '+fmt(cap)+' ETH per validator, the core can hold up to '+volume(limit)+' ETH. Votes carry more weight when backed by more ETH.'],
   ['cut','Smallest core balance',fmt(model.cutoff),'ETH',cutoffHelp,usd],
   ['people','Named allocators',named.length,'','These allocators account for '+pct(1-(missing?.weight||0)/divisor(model),1)+' of core ETH. Unattributed ETH still counts toward every threshold.']
  ];
@@ -793,7 +793,7 @@ function render(){
  $('caseMethod').textContent='Base uses '+fmt(base)+' ETH a day. The estimate uses '+fmt(win.sources)+' completed or pending consolidations over the '+win.days+' days through '+win.end+', assuming '+win.sourceETH+' ETH per source validator.';
  $('churnMethod').textContent='Optimistic uses the full consolidation limit of '+allowance+'. The model assumes EIP-8061 takes effect at Glamsterdam and holds active stake fixed. Unused capacity doesn’t carry over when the balance cap rises.';
  $('source').textContent='Epoch '+fmt(current.epoch)+' · '+dateText(current)+' · '+current.time.slice(11,16)+' UTC';
- $('provenance').textContent=$('source').textContent+' · '+fmt(current.validators)+' active validators · '+fmt(current.active)+' ETH. Stakalytics '+current.commit.slice(0,10)+'.';
+ $('provenance').textContent=$('source').textContent+' · '+fmt(current.validators)+' active validators · '+volume(current.active)+' ETH. Stakalytics '+current.commit.slice(0,10)+'.';
 }
 document.querySelectorAll('[data-start]').forEach(b=>b.onclick=()=>{start=b.dataset.start;render()});
 document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>{batch=+b.dataset.batch;render()});
