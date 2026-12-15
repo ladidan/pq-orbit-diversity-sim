@@ -6,10 +6,9 @@
 <title>pq-orbit · Core attester diversity · Preliminary scenario analysis</title>
 <meta name="description" content="Explore Ethereum’s proposed PQ-Orbit voting core using public validator balances and allocator labels.">
 <script>
-const themeMedia=matchMedia('(prefers-color-scheme: light)');
 let preferredTheme;
 try{preferredTheme=localStorage.getItem('pq-orbit-theme')}catch{}
-document.documentElement.dataset.theme=preferredTheme || (themeMedia.matches?'light':'dark');
+document.documentElement.dataset.theme=preferredTheme==='light'?'light':'dark';
 </script>
 <style>
 /* Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
@@ -509,7 +508,6 @@ $('theme').onclick=()=>{
  try{localStorage.setItem('pq-orbit-theme',preferredTheme)}catch{}
  applyTheme(preferredTheme);
 };
-themeMedia.addEventListener('change',e=>{if(!preferredTheme)applyTheme(e.matches?'light':'dark')});
 const identity=new Map(current.models.snapshot.allocator.filter(r=>r.id).slice(0,6).map((r,i)=>[r.id,i]));
 const levels=[
  {label:'> ⅓',name:'Stall finality',tone:'var(--ice)',num:1,den:3,
@@ -792,11 +790,13 @@ function render(){
  $('cadence').textContent='32 ETH · one vote every '+(interval*384/3600).toFixed(1)+' hours on average';
  $('odds').textContent='You can still stake with 32 ETH. In this '+(observed?'snapshot':'scenario')+', the smallest validator in the core has '+fmt(model.cutoff)+' ETH. With 32 ETH, you’d have a '+pct(1/interval,3)+' chance of joining the orbit every 6.4 minutes. The time between votes can vary.';
  const tie=fmt(model.drawn)+' of '+fmt(model.tied)+' validators at '+fmt(model.cutoff)+' ETH get a seat. A random draw breaks ties.';
- const usd=quote?'<span class="usd">≈ '+compactUsd(model.cutoff*quote.price)+' USD</span>':'';
+ const estimate=quote?compactUsd(model.cutoff*quote.price)+' USD':'';
+ const usd=estimate?'<span class="usd">≈ '+estimate+'</span>':'';
+ const cutoffHelp=fmt(model.drawn)+' of '+fmt(model.tied)+' validators at this balance get a seat.'+(estimate?' About '+estimate+' at snapshot prices.':'');
  const stats=[
   ['pie','Active stake in core',pct(model.eth/current.active),'','The core holds '+fmt(model.eth)+' of the '+fmt(current.active)+' ETH staked across Ethereum. The voting thresholds use only the ETH in the core.'],
   ['layers','Core seats','6,144','','Each seat goes to one validator. At '+fmt(cap)+' ETH per validator, the core can hold up to '+fmt(limit)+' ETH. Votes carry more weight when backed by more ETH.'],
-  ['cut','Smallest core balance',fmt(model.cutoff),'ETH','This is the balance at the last core seat in this calculation. '+tie+' You can still start a validator with 32 ETH. '+priceNote,usd],
+  ['cut','Smallest core balance',fmt(model.cutoff),'ETH',cutoffHelp,usd],
   ['people','Named allocators',named.length,'','These allocators account for '+pct(1-(missing?.weight||0)/divisor(model),1)+' of core ETH. Unattributed ETH still counts toward every threshold.']
  ];
  $('stats').innerHTML=stats.map(([icon,label,value,unit,help,extra=''])=>'<button class="stat" data-help="'+safe(help)+'"><span class="row"><svg><use href="#'+icon+'"/></svg><span>'+label+'</span></span><span class="value">'+value+'<span class="unit">'+unit+'</span>'+extra+'</span></button>').join('');

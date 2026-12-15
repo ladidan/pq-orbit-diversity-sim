@@ -4,7 +4,7 @@
 
 A preliminary simulation of Ethereum’s proposed PQ-Orbit voting core. Compare a dated snapshot of public validator balances with two consolidation scenarios. The page shows which groups cross voting thresholds and what the proposal could mean for solo stakers.
 
-The sun or moon button switches themes. The page follows the device theme until the visitor chooses one, then saves that preference in the browser.
+The sun or moon button switches themes. The page opens in dark mode by default and remembers the visitor’s choice in the browser.
 
 ## Publish on demand
 
