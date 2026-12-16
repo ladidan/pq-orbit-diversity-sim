@@ -437,7 +437,7 @@ pq-orbit
 <p>Suppose a validator receives 32 ETH before Izar, then consolidates its full balance into another validator at Izar. Those 32 ETH count in both totals. Total stake stays the same.</p>
 <p>The model excludes queue delays, invalid registrations and exits.</p></details>
 <details name="methodology"><summary>Whose votes count?</summary>
-<p>Each side ranks named allocators separately. “Mainnet today” uses all active ETH on the snapshot date. The simulation uses expected core ETH. Both totals include unattributed stake. The comparison uses unrounded shares. Labels reveal little about where validators run or who holds the keys.</p>
+<p>Allocators are ranked by their share of total active stake on mainnet today and by their share of core stake under pq-orbit. Mainnet shares come from the snapshot. Core shares are averages across possible draws. Both totals include unattributed stake. The comparison uses unrounded shares. Labels reveal little about where validators run or who holds the keys.</p>
 <p>Finality uses the current core. To choose the latest block, Ethereum looks at who was in the core at the last justified checkpoint. A validator that left the core since then can still have its latest orbit vote count.</p></details>
 <details name="methodology"><summary>Data &amp; sources</summary><p id="provenance"></p>
 <p><a href="https://eips.ethereum.org/EIPS/eip-8061">EIP-8061 consolidation limits ↗</a> · <a href="https://ethereum.org/roadmap/glamsterdam/">Glamsterdam target date ↗</a></p><p id="quoteSource" hidden><a id="quoteLink">Coinbase ETH/USD ↗</a></p>
