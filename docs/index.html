@@ -516,7 +516,7 @@ pq-orbit
 <p id="tie"></p>
 <details name="methodology"><summary>How does a validator get in?</summary>
 <p>pq-orbit ranks eligible validators by effective balance, the ETH that counts toward a vote. The simulation assumes all active validators register and qualify because the data doesn’t flag exits or slashings.</p>
-<p>For the first core, the simulation averages over possible draws among validators tied at the cutoff. When all seats are tied, the odds near a threshold describe how often a fixed group reaches it in a random draw without replacement. In later epochs, pq-orbit gives existing members priority and limits new entries.</p></details>
+<p>The simulation models which validators would form the core when pq-orbit goes live. If several validators have the same balance at the cutoff, a random draw decides who gets the remaining seats. The dashboard shows their expected shares. Subsequent changes to core membership are not modelled.</p></details>
 <details name="methodology"><summary>How do the projections work?</summary>
 <p id="caseMethod"></p>
 <p id="churnMethod"></p>
