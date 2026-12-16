@@ -262,8 +262,8 @@ canvas{display:block;width:100%;height:100%}
 .duties p,.solo p{font-size:1rem;line-height:1.6;color:var(--secondary);margin-top:.5rem;text-wrap:pretty}
 .solo{padding:var(--pad) var(--pad) 0}
 .soloIntro,.solo dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:calc(2 * var(--pad))}
-.solo dl{margin:0;align-items:start;gap:0}
-.solo dl div{border-left:1px solid var(--line);padding-left:var(--pad)}
+.solo dl{margin:0;align-items:stretch;gap:0}
+.solo dl div{display:flex;flex-direction:column;justify-content:space-between;border-left:1px solid var(--line);padding-left:var(--pad)}
 .solo dt{font-size:.9375rem;color:var(--secondary);text-wrap:balance}
 .solo dd{margin:.25rem 0 0;font-weight:590;font-size:clamp(1.4rem,2vw,1.8rem);letter-spacing:-.035em;color:var(--mint)}
 .solo details{margin-top:1.25rem;border-top:1px solid var(--line)}
@@ -296,7 +296,6 @@ summary:hover,summary::marker{color:var(--ice)}
  .label{padding-inline:4px}
  .usd{display:block;margin:4px 0 0}
  .choices button{font-size:.9rem;gap:6px}
- .solo dt{min-height:3em}
 }
 @media(max-width:1080px){
  .wrap{width:94%}
@@ -318,7 +317,6 @@ summary:hover,summary::marker{color:var(--ice)}
  .choices button{min-height:44px;font-size:.96rem}
  .soloIntro{gap:16px}
  .solo dl div:first-child{border:0;padding:0}
- .solo dt{min-height:0}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}
  .stat:nth-child(3){border:0}
  .stat{padding-inline:var(--pad)}
@@ -361,7 +359,6 @@ summary:hover,summary::marker{color:var(--ice)}
  .barLabel small{font-size:.8rem}
  .pick:before{right:6px;top:7px;width:10px;height:10px}
  .pick .pair{gap:.3rem}
- .solo dt{min-height:3em}
  .solo dd{font-size:1.3rem}
  .duties{margin:1.5rem 0}
  .solo summary{font-size:.94rem}
@@ -497,7 +494,7 @@ pq-orbit
 <div class="soloIntro">
 <div><h2 id="soloTitle">What changes for solo stakers?</h2><p id="odds"></p></div>
 <dl aria-label="Estimated orbit selection for a 32 ETH validator">
-<div><dt>Orbit chance per <button type="button" class="help" data-help="One epoch lasts 6.4 minutes.">epoch</button></dt><dd id="chance"></dd></div>
+<div><dt>Chance of joining the orbit per <button type="button" class="help" data-help="One epoch lasts 6.4 minutes.">epoch</button></dt><dd id="chance"></dd></div>
 <div><dt>Average wait between votes</dt><dd id="cadence"></dd></div>
 </dl>
 </div>
@@ -528,7 +525,8 @@ pq-orbit
 <p>Eligible validators can request consolidations through the PQ registration contract even if they never join the core. Izar processes them before choosing the first core, without using the regular consolidation allowance. The simulation leaves pending regular requests in the queue.</p>
 <p>After regular consolidations, the model checks how much ETH can still move into existing compounding validators under the 8,192 ETH cap. The percentage applies separately to each group sharing a withdrawal address, operator and allocator. The receiver's existing balance doesn't count.</p>
 <p>Take four validators with 2,048 ETH each. One keeps its balance and can receive the other three, so 6,144 ETH could move. The 50% option limits transfers to 3,072 ETH. The model moves balances in full, so only one validator transfers 2,048 ETH. Two would transfer 4,096 ETH and exceed the limit.</p>
-<p>At 100%, every consolidation in the model's plan goes through. Actual participation is unknown. The model assumes receivers register first and all requests are finalized in time.</p>
+<p>At 100%, all three validators transfer their balances, bringing the fourth to 8,192 ETH.</p>
+<p>Actual participation is unknown. The simulation assumes that receiving validators register first and all requests are finalized in time.</p>
 <p>Suppose a validator receives 32 ETH before Izar, then consolidates its full balance into another validator at Izar. Those 32 ETH count in both totals. Total stake stays the same.</p>
 <p>The model excludes queue delays, invalid registrations and exits.</p></details>
 <details name="methodology"><summary>Whose votes count?</summary>
@@ -918,7 +916,7 @@ function render(){
   const total=volume(possible.potential)+' ETH';
   $('batchHelp').dataset.help='At Izar, eligible validators could combine their balances in one batch even if they never join the core. In this scenario, 100% means transferring '+total+' before the first core is chosen.';
   document.querySelector('[data-batch="50"]').dataset.help='This scenario consolidates up to half of the '+total+' available at Izar. Here, '+fmt(half.sources)+' validators transfer '+volume(half.eth)+' ETH.';
-  document.querySelector('[data-batch="100"]').dataset.help='100% means every transfer the model allows. Here, '+fmt(possible.sources)+' of '+fmt(remaining)+' validators transfer a total of '+total+'.';
+  document.querySelector('[data-batch="100"]').dataset.help='At 100%, '+fmt(possible.sources)+' of '+fmt(remaining)+' validators transfer a total of '+total+'.';
   $('flows').innerHTML='<span>Before Izar</span><b>'+volume(model.moved)+' ETH</b><br><span>At Izar</span><b>'+volume(model.batch.eth)+' ETH</b>';
   const beforeIzar='Before Izar, validators consolidate '+volume(model.before)+' ETH under the 2,048 ETH cap'+
    (model.after.eth?' and '+volume(model.after.eth)+' ETH under the 8,192 ETH cap.':'.');
