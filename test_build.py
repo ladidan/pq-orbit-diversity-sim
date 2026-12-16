@@ -129,6 +129,19 @@ class CoreTest(unittest.TestCase):
             self.assertEqual(states["8192-izar-100"]["batch"]["eth"], 6144)
             self.assertEqual(states["8192-heze-100"]["validators"], build.SEATS+1)
 
+    def test_mainnet_counts_allocators_outside_the_core(self):
+        # The largest allocator can own many smaller validators with no core seat.
+        header = "validator_index effective_balance_eth credentials_prefix withdrawal_address operator_organisation organisation operator_basis allocator_basis".split()
+        rows = [header]
+        for label, amount, count in (("large", 2048, build.SEATS), ("small", 1024, 3*build.SEATS), ("", 1024, build.SEATS)):
+            for _ in range(count):
+                rows.append([len(rows), amount, "0x00", "", "operator", label, "", "inferred"])
+        day = build.aggregate(iter(rows), {}, len(rows)-1, build.date(2027, 9, 1))
+        self.assertEqual([r["id"] for r in day["models"]["snapshot"]["allocator"]], ["large"])
+        self.assertEqual([r["id"] for r in day["mainnet"]], ["small","large"])
+        self.assertEqual(day["mainnet"][0]["inferred"], 3072*build.SEATS)
+        self.assertEqual(day["active"], 6144*build.SEATS)
+
     def test_network_benchmarks(self):
         day = json.loads(max(build.HISTORY.glob("*.json")).read_text())
         horizons, rates, window = build.rates(day["active"])

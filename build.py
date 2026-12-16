@@ -348,7 +348,18 @@ def aggregate(rows, names, expected, as_of):
                                         date.fromisoformat(window["heze"]), end, pace,
                                         glamsterdam, after_rate):
                 models[f"{route}-{case}-{horizon}"] = model
-    return dict(validators=expected, active=active, models=models,
+    # Rank the full validator set independently of who qualifies for the core.
+    mainnet = []
+    cumulative = 0
+    for key, weight in network[1].most_common():
+        if not key:
+            continue
+        estimate = sum(eth * n for (eth, label), n in inferred[1].items() if label == key)
+        mainnet.append(dict(id=key, name=names.get(key, key), weight=weight, inferred=estimate))
+        cumulative += weight
+        if cumulative * 3 >= active * 2:
+            break
+    return dict(validators=expected, active=active, models=models, mainnet=mainnet,
                 horizons=horizons, rates=cases, window=window)
 
 
@@ -411,6 +422,7 @@ def build(snapshot=None):
             snapshot["ethUsd"] = latest["ethUsd"]
     day = snapshot or latest
     require(day and "horizons" in day, "Refresh from a public release first")
+    require("mainnet" in day, "Refresh from a public release to include mainnet allocator totals")
     require((day["horizons"], day.get("rates"), day.get("window")) == rates(day["active"]), "Rebuild after updating projections")
     horizons = [h for h in day["horizons"] if h > day["date"]]
     routes = ["2048"] + [f"8192-{start}-{pct}" for start in STARTS for pct in BATCHES]

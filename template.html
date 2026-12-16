@@ -15,12 +15,12 @@ document.documentElement.dataset.theme=preferredTheme==='light'?'light':'dark';
 @font-face{font-family:Inter;src:url(data:font/woff2;base64,__FONT__) format('woff2');font-weight:100 900;font-display:swap}
 :root{color-scheme:dark;--text:#eff8f8;--dim:#9cb3bf;--muted:#8ba6b3;--line:#1e3741;--panel:#0c1a21;--ice:#76caff;--mint:#64e4cf;--gold:#ffbf7e;--edge:17px;--secondary:#aec4ce;
  --slices:#45ebd0 #55a7ff #ffb45c #fe8077 #d6e76b #78dafa #548b9e #54616b;
- --ticks:#8ebcc9 #375664;--rim:#91e6ec38;--spokes:#061016 #ffffff}
+ --extra:#ffa2c8 #f68e4d #a3edb7 #8da3f6 #ffe18f;--ticks:#8ebcc9 #375664;--rim:#91e6ec38;--spokes:#061016 #ffffff}
 :root[data-theme=light]{
  color-scheme:light;--text:#102e40;--secondary:#355469;--dim:#445f72;--muted:#516c7b;
  --line:#cbdfe6;--panel:#fff;--ice:#095ea8;--mint:#006e65;--gold:#a24a00;
  --slices:#00988b #2576e2 #dd8009 #d84a55 #7c9514 #1399bd #5a739a #94a6b0;
- --ticks:#65899b #aecbd6;--rim:#9ac8cf;--spokes:#ffffff #14384c}
+ --extra:#bf3972 #bc530c #298643 #4e62c6 #9f7410;--ticks:#65899b #aecbd6;--rim:#9ac8cf;--spokes:#ffffff #14384c}
 *{box-sizing:border-box}
 body{margin:0;background:#050e13 radial-gradient(ellipse 840px 500px at 28% 0%,#07334088,transparent) no-repeat;color:var(--text);font:1rem/1.5 Inter,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.012em}
 button{font:inherit;color:inherit;letter-spacing:inherit}button{cursor:pointer;border:none;background:none;padding:0}
@@ -294,6 +294,46 @@ summary{cursor:pointer;font-size:1rem;font-weight:540}summary::marker{color:var(
  dialog article,dialog .head{padding:1rem}
  .label{letter-spacing:.02em}
 }
+/* The comparison shares the existing threshold panel and ring controls. */
+.thresholds{min-width:0;padding:21px 23px 20px;gap:14px}
+.thresholds .head{padding:0;gap:3px 12px}
+.thresholds .head a{font-size:.875rem}
+.thresholds .sub{padding:0;max-width:none;font-size:.9rem;line-height:1.45}
+.compareLabel{display:flex;justify-content:space-between;align-items:center;gap:3px 8px;flex-wrap:wrap;font-size:.9375rem;color:var(--secondary);margin-bottom:8px}
+.compareLabel strong,.barLabel.today,.pair{color:var(--text);font-weight:600}
+@media(max-width:380px){.compareLabel .wideOnly{display:none}}
+.compareLabel b{font-weight:600;color:var(--mint)}
+#levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0}
+.pick{border:1px solid var(--line);border-radius:11px;display:grid;justify-items:center;gap:3px;padding:7px 3px 9px;transition:background .15s,border-color .15s}
+.pick:is(:hover,[aria-pressed=true]){background:color-mix(in srgb,var(--tone) 8%,transparent);border-color:color-mix(in srgb,var(--tone) 68%,transparent)}
+.pick strong{color:var(--tone);font-size:1.25rem;font-weight:550;line-height:1.3}
+.pick .pair{display:flex;align-items:center;gap:.45rem;line-height:1.1;font-weight:560;font-size:1.4rem}
+.pair span,.compareLabel>span:last-child span{font-weight:430;color:var(--dim);font-size:1rem}
+.pair b{font-weight:620;color:var(--mint)}
+#comparison{display:grid;gap:15px}
+.barLabel{display:flex;align-items:baseline;gap:7px;font-size:.95rem;font-weight:560}
+.barLabel small{font-size:.875rem;color:var(--dim);font-weight:400}
+.barLabel b{margin-left:auto;font-weight:600}
+.barLabel.core{color:var(--mint)}
+.barTrack{display:flex;position:relative;height:23px;margin-top:7px;border-radius:5px;background:repeating-linear-gradient(120deg,transparent 0 4px,var(--line) 4px 5px),color-mix(in srgb,var(--line) 42%,transparent)}
+.barTrack:after{content:'';position:absolute;inset:-4px auto -4px var(--cut);width:2px;box-shadow:0 0 0 1px var(--panel);background:var(--text);pointer-events:none;border-radius:2px}
+.barTrack button{background:var(--fill);box-shadow:inset -1.5px 0 var(--panel);border-radius:4px;position:relative;min-width:0}
+.barTrack button:before{content:'';position:absolute;inset:-6px 0}
+.barTrack button:is(:hover,:focus-visible){outline:2px solid var(--text);outline-offset:1px;z-index:1}
+.barTrack:has(button:is(:hover,:focus-visible)) button:not(:hover,:focus-visible){opacity:.6}
+@media(prefers-reduced-motion:no-preference){.barTrack button{animation:appear .26s ease-out both;animation-delay:calc(var(--n)*22ms)}@keyframes appear{from{transform:translateY(3px);opacity:.2}to{transform:translateY(0)}}}
+#insight,.breakdown{font-size:.9375rem;line-height:1.48;color:var(--secondary)}
+#insight strong{color:var(--text);font-weight:580}
+#insight .near{margin:0}
+.breakdown{border-top:1px solid var(--line);padding-top:10px}
+.breakdown summary{font-size:.9375rem;color:var(--text)}
+.breakdown p{margin:8px 0}
+.breakdown b{font-weight:600;color:var(--text)}
+.choices [data-case=snapshot]{flex:1.55;line-height:1.15}
+@media(min-width:981px){.panels{grid-template-columns:1.46fr 1fr}}
+@media(max-width:1180px){.thresholds{padding:18px 16px}.thresholds .head h2{font-size:1.15rem}}
+@media(max-width:980px){.thresholds{padding:18px 22px}}
+@media(max-width:440px){.thresholds{padding:16px 13px}.barLabel{gap:5px;font-size:.9rem}.barLabel small{font-size:.8125rem}.compareLabel{font-size:.875rem}#levels{gap:5px}.pick .pair{gap:.3rem}.pick strong{font-size:1.125rem}}
 </style>
 </head>
 <body>
@@ -329,7 +369,7 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <div>
 <div class="field">Consolidation pace</div>
 <div class="choices" role="group" aria-label="Consolidation case">
-<button data-case="snapshot" aria-pressed="true" data-help="What would the core look like with the balances in this snapshot? This scenario assumes no further consolidations.">Observed</button>
+<button data-case="snapshot" aria-pressed="true" data-help="What would the core look like with the balances in this snapshot? This scenario assumes no further consolidations.">Snapshot balances</button>
 <button data-case="base" aria-pressed="false">Base</button>
 <button data-case="optimistic" aria-pressed="false">Optimistic</button>
 </div></div>
@@ -368,8 +408,15 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <div class="visual"><div class="ring"><canvas id="ring" width="1000" height="1000" role="img" aria-label="Core ETH by allocator with markers at one third, one half and two thirds"></canvas><div class="hub" id="hub"></div><span class="origin">0% ↻</span><div id="markers"></div></div>
 <div class="legend" id="legend"></div></div>
 </section>
-<section class="thresholds"><div class="head"><h2><button class="help" data-help="Start with the largest allocator and add the next largest until they cross the line. The percentage shows their combined share of core ETH.">Voting thresholds</button></h2></div><div id="levels"></div>
-<p class="sub" id="thresholdText"></p></section>
+<section class="thresholds">
+<div class="between head"><h2><button class="help" data-help="Add the largest named allocators until they cross the line. Mainnet uses all active stake in the snapshot. The simulated core uses expected shares after tie-breaking.">Voting thresholds</button></h2>
+<a href="https://pintail.xyz/staking/treemap/" target="_blank" rel="noopener">Mainnet treemap ↗</a></div>
+<div><div class="compareLabel"><span>Allocators<span class="wideOnly"> needed</span></span> <span><strong>Mainnet today</strong> <span>→</span> <b>pq-orbit</b></span></div>
+<div id="levels" role="group" aria-label="Compare voting thresholds"></div></div>
+<div id="comparison"></div>
+<div id="insight" aria-live="polite"></div>
+<details class="breakdown"><summary id="why"></summary><div id="members"></div></details>
+<p class="sub">An allocator’s operators can vote independently.</p></section>
 </div></div>
 <section class="duties" aria-labelledby="dutyTitle">
 <h2 id="dutyTitle">Who votes each epoch?</h2>
@@ -420,17 +467,17 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <p>Each group gets a share of the allowance proportional to its eligible stake. The model groups validators by withdrawal address, operator and allocator. It assumes permission to consolidate within each group. Total stake and unlabelled balances stay fixed.</p></details>
 <details><summary>How do mass consolidations work?</summary>
 <p id="forkMethod"></p>
-<p>Under the EIP-8558 proposal, eligible validators can request mass consolidations through PQ registration, even if they never join the core. Izar processes them before choosing the first core, without using the regular consolidation allowance. Pending requests in the regular queue keep their place.</p>
+<p>Eligible validators can request consolidations through the PQ registration contract even if they never join the core. Izar processes them before choosing the first core, without using the regular consolidation allowance. The simulation leaves pending regular requests in the queue.</p>
 <p>After regular consolidations, the model checks how much ETH can still move into existing compounding validators under the 8,192 ETH cap. The percentage applies separately to each group sharing a withdrawal address, operator and allocator. The receiver’s existing balance doesn’t count.</p>
 <p>For example, combining four 2,048 ETH validators moves 6,144 ETH. With the 50% option, the group has a budget of 3,072 ETH. Only one 2,048 ETH balance fits because each source must transfer its entire balance.</p>
-<p>At 100%, every consolidation in the model’s plan goes through. Actual participation is unknown. The simulation assumes receivers register first and all registrations are finalized in time.</p>
+<p>At 100%, every consolidation in the model’s plan goes through. Actual participation is unknown. The model assumes receivers register first and all requests are finalized in time.</p>
 <p>Volumes count transfers. ETH that moves before the fork can move again at I*. The model excludes queue delays, invalid registrations and exits.</p></details>
 <details><summary>Whose votes count?</summary>
-<p>Thresholds use the sum of allocator shares before rounding. The total includes all core ETH, even stake with no known allocator. Labels reveal little about where validators run or who holds the keys.</p>
+<p>Each side ranks named allocators separately. “Mainnet today” uses all active ETH on the snapshot date. The simulation uses expected core ETH. Both totals include unattributed stake. The comparison uses unrounded shares. Labels reveal little about where validators run or who holds the keys.</p>
 <p>Finality uses the current core. To choose the latest block, Ethereum looks at who was in the core at the last justified checkpoint. A validator that left the core since then can still have its latest orbit vote count.</p></details>
 <details><summary>Data &amp; sources</summary><p id="provenance"></p>
 <p><a href="https://eips.ethereum.org/EIPS/eip-8061">EIP-8061 consolidation limits ↗</a> · <a href="https://ethereum.org/roadmap/glamsterdam/">Glamsterdam target date ↗</a></p><p id="quoteSource" hidden><a id="quoteLink">Coinbase ETH/USD ↗</a></p>
-<p><a href="https://pintail.xyz/staking/treemap/data/dataset/README.md">Stakalytics data dictionary ↗</a> · <a href="https://github.com/ethereum/EIPs/blob/__EIP_REVISION__/EIPS/eip-8558.md">Draft EIP-8558 ↗</a> · <a href="https://github.com/ethereum/pm/blob/5aafd2eaa8931f26f14743bfee770b25185cc229/.github/ACDbot/artifacts/pqcl/2026-12-15_010/transcript_corrected.vtt#L3133-L3213">PQ-CL discussion ↗</a></p></details>
+<p><a href="https://pintail.xyz/staking/treemap/data/dataset/README.md">Stakalytics data dictionary ↗</a> · <a href="https://eips.ethereum.org/EIPS/eip-8561">Draft EIP-8561 ↗</a> · <a href="https://github.com/ethereum/EIPs/blob/__EIP_REVISION__/EIPS/eip-8558.md">Draft EIP-8558 ↗</a> · <a href="https://github.com/ethereum/pm/blob/5aafd2eaa8931f26f14743bfee770b25185cc229/.github/ACDbot/artifacts/pqcl/2026-12-15_010/transcript_corrected.vtt#L3133-L3213">PQ-CL discussion ↗</a></p></details>
 </article></dialog>
 <div id="hint" role="tooltip" hidden></div>
 <script type="application/json" id="data">__HISTORY__</script>
@@ -458,13 +505,14 @@ function readTheme(){
  const label=document.documentElement.dataset.theme==='light'?'Switch to dark mode':'Switch to light mode';
  $('theme').setAttribute('aria-label',label);
  $('theme').title=label;
- return {slices:token('--slices').split(' '),ticks:token('--ticks').split(' '),rim:token('--rim'),spokes:token('--spokes').split(' ')};
+ return {extra:token('--extra').split(' '),slices:token('--slices').split(' '),ticks:token('--ticks').split(' '),rim:token('--rim'),spokes:token('--spokes').split(' ')};
 }
 let colors=readTheme();
 function applyTheme(theme){
  document.documentElement.dataset.theme=theme;
  colors=readTheme();
- for(const g of groups)g.color=colors.slices[g.index];
+ for(const g of groups)g.color=g.index<6?allocatorColor(g.rows[0].id):colors.slices[g.index];
+ renderLevels();
  legend();
 }
 $('theme').onclick=()=>{
@@ -472,7 +520,17 @@ $('theme').onclick=()=>{
  try{localStorage.setItem('pq-orbit-theme',preferredTheme)}catch{}
  applyTheme(preferredTheme);
 };
-const identity=new Map(current.models.snapshot.allocator.filter(r=>r.id).slice(0,6).map((r,i)=>[r.id,i]));
+// Keep the same allocator colour on both bars and the ring as the scenario changes.
+const identity=new Map();
+for(const rows of [current.models.snapshot.allocator,current.mainnet,...Object.values(current.models).map(m=>m.allocator)]){
+ for(const row of rows.filter(r=>r.id).slice(0,8)){
+  if(!identity.has(row.id))identity.set(row.id,identity.size);
+ }
+}
+function allocatorColor(id){
+ const palette=[...colors.slices.slice(0,6),...colors.extra];
+ return palette[identity.get(id)%palette.length];
+}
 const levels=[
  {key:'third',target:'exceeding one third',label:'> ⅓',name:'Stall finality',tone:'var(--ice)',num:1,den:3,
   info:'If more than a third of core stake stops voting, the rest can’t reach two thirds. Blocks can still arrive while finality stalls.'},
@@ -508,11 +566,9 @@ function compute(cap){
  groups=named.slice(0,6).map(r=>({name:short(r),rows:[r]}));
  if(named.length>6)groups.push({name:'Other '+role+'s',rows:named.slice(6)});
  if(missing)groups.push({name:'Unattributed',rows:[missing]});
- const used=new Set(named.slice(0,6).map(r=>identity.get(r.id)));
- const spare=[0,1,2,3,4,5].filter(n=>!used.has(n));
  for(const [i,g] of groups.entries()){
-  g.index=!g.rows[0].id?7:i===6?6:identity.get(g.rows[0].id)??spare.shift();
-  g.color=colors.slices[g.index];
+  g.index=!g.rows[0].id?7:i;
+  g.color=g.index<6?allocatorColor(g.rows[0].id):colors.slices[g.index];
   g.weight=g.rows.reduce((s,r)=>s+r.weight,0)/divisor(model);
  }
 }
@@ -633,43 +689,70 @@ function legend(){
  $('ring').onclick=e=>toggle(hit(e));
  highlight(pinned);
 }
+const mainnet={eth:current.active,tied:1,allocator:current.mainnet};
+const baseline=thresholds(mainnet);
+let comparison=2;
+function compareBar(label,source,result){
+ const list=result.count?result.members:source.allocator.filter(r=>r.id);
+ const segments=list.map((r,j)=>{
+  const fraction=r.weight/divisor(source);
+  const title=safe(short(r))+' · '+pct(fraction);
+  const inferred=r.inferred?' '+pct(r.inferred/r.weight,1)+' of this share is estimated.':'';
+  const info=volume(fraction*source.eth)+' ETH of '+(source===mainnet?'active':'core')+' stake.'+inferred;
+  const color=allocatorColor(r.id);
+  return '<button aria-label="'+title+'" data-help-title="'+title+'" data-help="'+info+'" style="width:'+fraction*100+'%;--fill:'+color+';--n:'+j+'"></button>';
+ }).join('');
+ const share=pct(result.part);
+ const title=source===mainnet?'<button class="help" data-help="Mainnet stake as of '+dateText(current)+'. This snapshot stays fixed when you change scenarios.">'+label+'</button>':label;
+ return '<div><div class="barLabel '+(source===model?'core':'today')+'">'+title+' <small>'+eth(source.eth)+' ETH</small><b>'+share+'</b></div>'+
+  '<div class="barTrack" role="group" aria-label="'+label+' · '+(result.count||'All named')+' allocators · '+share+'">'+segments+'</div></div>';
+}
 function renderLevels(){
- $('thresholdText').textContent='An allocator may use several independent operators. They can vote differently.';
- $('markers').innerHTML=levels.map((level,i)=>{
-  const a=2*Math.PI*level.num/level.den;
+ const i=comparison,level=levels[i],t=results[i],base=baseline[i];
+ $('markers').innerHTML=levels.map((l,k)=>{
+  const a=2*Math.PI*l.num/l.den;
   const position='left:'+(50+46.5*Math.sin(a))+'%;top:'+(50-46.5*Math.cos(a))+'%';
-  return '<button class="marker" aria-controls="detail'+i+'" aria-pressed="'+(selected===i)+'" aria-label="'+
-   level.name+' threshold '+level.label+'" style="--tone:'+level.tone+';'+position+'">'+level.label.split(' ')[1]+'</button>';
+  return '<button class="marker" aria-controls="comparison" aria-pressed="'+(selected===k)+'" aria-label="'+
+   l.name+' threshold '+l.label+'" style="--tone:'+l.tone+';'+position+'">'+l.label.split(' ')[1]+'</button>';
  }).join('');
- $('levels').innerHTML=levels.map((level,i)=>{
-  const t=results[i],open=i===selected, names=t.members.map(r=>safe(short(r)));
-  const inferred=t.members.filter(r=>r.inferred===r.weight).map(r=>safe(short(r)));
-  const evidence=inferred.length?'<p>Stakalytics estimates the entire share shown for '+inferred.join(', ')+'.</p>':'';
-  const odds=model.drawOdds[level.key];
-  let note='',drawDetail='';
-  if(odds){
-   const leaders=named.slice(0,odds.groups).map(r=>safe(short(r)));
-   const who=leaders.length<=3?new Intl.ListFormat('en').format(leaders):'The top '+odds.groups+' allocators';
-   const chance=odds.chance<0.0005?'less than a 0.1%':odds.chance>=0.9995?'more than a 99.9%':'a '+pct(odds.chance,1);
-   note='<p class="near">'+who+(odds.groups===1?' has ':' have ')+
-    chance+' chance of '+level.target+' of core stake in the draw.</p>';
-   drawDetail='<p>The count above uses expected shares. The '+(odds.groups===1?'largest allocator accounts':'top '+odds.groups+' allocators account')+
-    ' for '+fmt(odds.candidates)+' of the '+fmt(model.tied)+' tied validators. The threshold is '+fmt(odds.required)+' of the '+fmt(model.drawn)+' seats.</p>';
-  }
-  const summary=names.length>3?names.slice(0,2).join(', ')+' + '+(names.length-2)+' more':names.join(', ');
-  return '<div class="level" style="--tone:'+level.tone+'">'+
-   '<button aria-expanded="'+open+'" aria-controls="detail'+i+'"><span class="between"><span class="row"><span class="pill">'+level.label+'</span><strong>'+level.name+'</strong></span>'+
-   '<span class="row"><b>'+(t.count?t.count+' '+role+(t.count>1?'s':''):'Unreached')+'</b>'+arrow+'</span></span>'+
-   '<span class="between line"><span>'+(summary||'All named groups')+'</span><span>'+pct(t.part)+'</span></span></button>'+note+
-   '<div class="detail" id="detail'+i+'" '+(open?'':'hidden')+'><p>'+(names.length?names.join(' · '):'Named stake falls short.')+'</p><p>'+eth(model.eth*level.num/level.den)+' ETH at this threshold, or '+pct(model.eth*level.num/level.den/current.active)+' of all active stake.</p><p>'+level.info+'</p>'+drawDetail+evidence+'</div></div>';
+ $('levels').innerHTML=levels.map((l,k)=>{
+  const a=baseline[k].count,b=results[k].count;
+  const label=l.name+' '+l.label+'. Mainnet today '+(a||'unreached')+', pq-orbit '+(b||'unreached')+'.';
+  return '<button class="pick" style="--tone:'+l.tone+'" aria-label="'+label+'" aria-controls="comparison" aria-pressed="'+(i===k)+'"><strong>'+l.label+'</strong>'+
+   '<span class="pair">'+(a||'–')+'<span>→</span><b>'+(b||'–')+'</b></span></button>';
  }).join('');
- $('markers').querySelectorAll('button').forEach((b,i)=>b.dataset.help=levels[i].name+'. '+levels[i].info);
- $('levels').querySelectorAll('button').forEach((b,i)=>{
-  if(i!==selected)b.dataset.help=levels[i].info;
- });
- for(const id of ['markers','levels'])$(id).querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
-  hideHint();selected=selected===i?-1:i;pinned=-1;renderLevels();legend();
-  $(id).querySelectorAll('button')[i].focus({preventScroll:true});hideHint();
+ $('comparison').style.setProperty('--cut',100*level.num/level.den+'%');
+ $('comparison').innerHTML=compareBar('Mainnet today',mainnet,base)+compareBar('pq-orbit core',model,t);
+ const names=t.members.map(r=>safe(short(r)));
+ const list=rows=>rows.length?rows.map(r=>safe(short(r))).join(' · '):'Named stake falls short.';
+ const cohort=new Intl.ListFormat('en').format(names);
+ const share=t.members.reduce((n,r)=>n+r.network,0)/current.active;
+ let note=t.count?(names.length<=3?cohort:'The top '+t.count+' core allocators')+
+  (t.count===1?' accounts':' account')+' for <strong>'+pct(share)+'</strong> of active stake and <strong>'+pct(t.part)+'</strong> of core stake.':'Named core allocators fall short of this threshold.';
+ const odds=model.drawOdds[level.key];
+ let drawDetail='';
+ if(odds){
+  const leaders=named.slice(0,odds.groups).map(r=>safe(short(r)));
+  const who=leaders.length<=3?new Intl.ListFormat('en').format(leaders):'The top '+odds.groups+' allocators';
+  const chance=odds.chance<0.0005?'less than a 0.1%':odds.chance>=0.9995?'more than a 99.9%':'a '+pct(odds.chance,1);
+  note='<p class="near">'+who+(odds.groups===1?' has ':' have ')+chance+' chance of '+level.target+' of core stake in the draw.</p>';
+  drawDetail='<p>The count uses expected shares. The '+(odds.groups===1?'largest allocator accounts':'top '+odds.groups+' allocators account')+
+   ' for '+fmt(odds.candidates)+' of the '+fmt(model.tied)+' tied validators. The threshold is '+fmt(odds.required)+' of the '+fmt(model.drawn)+' seats.</p>';
+ }
+ $('insight').style.setProperty('--tone',level.tone);
+ $('insight').innerHTML=note;
+ $('why').textContent=level.name+' · '+level.label+' of stake';
+ const inferred=t.members.filter(r=>r.inferred===r.weight).map(r=>safe(short(r)));
+ const evidence=inferred.length?'<p>Stakalytics estimates the entire core share shown for '+inferred.join(', ')+'.</p>':'';
+ $('members').innerHTML='<p>'+level.info+'</p><p><b>Mainnet today</b> · '+list(base.members)+'</p><p><b>pq-orbit</b> · '+list(t.members)+'</p>'+
+  '<p>'+eth(model.eth*level.num/level.den)+' ETH at this threshold, or '+pct(model.eth*level.num/level.den/current.active)+' of all active stake.</p>'+drawDetail+evidence;
+ for(const id of ['markers','levels'])$(id).querySelectorAll('button').forEach((b,k)=>{
+  b.dataset.helpTitle=levels[k].name;
+  b.dataset.help=levels[k].info;
+  b.onclick=()=>{
+   hideHint();comparison=k;selected=selected===k?-1:k;pinned=-1;renderLevels();legend();
+   $(id).querySelectorAll('button')[k].focus({preventScroll:true});hideHint();
+  };
  });
 }
 const hint=$('hint');
@@ -720,7 +803,7 @@ if(horizon){
 function render(){
  const observed=scenario==='snapshot';
  const cap=observed?2048:projectionCap;
- compute(cap);pinned=selected=-1;
+ compute(cap);pinned=-1;
  $('stamp').dateTime=current.time;
  $('stamp').textContent='Snapshot · '+dateText(current);
  const high=cap===8192;
@@ -736,7 +819,7 @@ function render(){
  const allowance=current.date<win.glamsterdam
   ?fmt(optimistic)+' ETH a day before Glamsterdam (targeted for '+glamsterdam+'), then '+fmt(win.postGloas)+' ETH a day'
   :fmt(win.postGloas)+' ETH a day';
- $('forkMethod').textContent=!horizon?'The target date for Izar has passed. Only observed balances are shown.':'The simulation targets Heze (H*) on '+dateText({time:win.heze+'T00:00:00Z'})+' and Izar (I*) on '+target+'. The draft ties the higher cap to the PQ fork. Starting at H* is an alternative.';
+ $('forkMethod').textContent=!horizon?'The target date for Izar has passed. Only observed balances are shown.':'The simulation targets Heze (H*) on '+dateText({time:win.heze+'T00:00:00Z'})+' and Izar (I*) on '+target+'. The simulation tests the proposed higher cap at either fork.';
  if(high){
   for(const b of document.querySelectorAll('[data-start]')){
    const early=b.dataset.start==='heze';
@@ -762,7 +845,7 @@ function render(){
   room/limit<.01?'Only '+volume(room)+' ETH of room remains across all 6,144 seats.':
   'The core gains '+volume(model.eth-current.models.snapshot.eth)+' ETH compared with the snapshot.';
  if(observed){
-  $('scenarioText').innerHTML='<b>Observed balances</b> Choose Base or Optimistic to try the 8,192 ETH cap.';
+  $('scenarioText').innerHTML='No further consolidations.';
  }else if(high){
   const full=model.after.fullSources+model.batch.fullSources;
   const gain=model.eth-current.models['2048-'+scenario+'-'+horizon].eth;
