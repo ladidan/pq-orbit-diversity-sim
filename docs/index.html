@@ -415,7 +415,7 @@ pq-orbit
 <div>
 <div class="eyebrow">Preliminary scenario analysis</div>
 <h1>Core attester diversity</h1>
-<div class="meta"><time id="stamp"></time><a href="https://github.com/ethereum/EIPs/blob/92808c5065daa5690cd46c1e6973bd30e8ae6be2/EIPS/eip-8558.md">Draft EIP-8558 ↗</a></div>
+<div class="meta"><button type="button" class="help" id="snapshotHelp"><time id="stamp"></time></button><a href="https://github.com/ethereum/EIPs/blob/92808c5065daa5690cd46c1e6973bd30e8ae6be2/EIPS/eip-8558.md">Draft EIP-8558 ↗</a></div>
 </div>
 <div class="intro">
 <p>The <a href="https://github.com/ethereum/lean-xmss">post-quantum signatures</a> proposed for Ethereum are about 20× the size of today’s BLS signatures and can’t easily be combined into one. To let Ethereum switch before reliable signature aggregation is ready, <strong>pq-orbit</strong> proposes capping how many validators vote each epoch. The highest-balance eligible validators form the <strong><button type="button" class="help" data-help="Core validators vote every epoch. Other validators vote only when randomly selected for the orbit.">core</button></strong>, and only their votes count toward the chain head and finality.</p>
@@ -885,7 +885,8 @@ function render(){
  const cap=observed?2048:projectionCap;
  compute(cap);pinned=-1;
  $('stamp').dateTime=current.time;
- $('stamp').textContent='Snapshot · '+dateText(current);
+ $('stamp').textContent='Balances · '+dateText(current);
+ $('snapshotHelp').dataset.help='Validator balances as of '+dateText(current)+' at '+current.time.slice(11,16)+' UTC. Stakalytics generated this release on '+dateText({time:current.generated})+' at '+current.generated.slice(11,16)+' UTC.';
  const high=cap===8192;
  const highButton=document.querySelector('[data-cap="8192"]');
  highButton.setAttribute('aria-disabled',String(observed));
