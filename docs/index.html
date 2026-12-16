@@ -502,7 +502,7 @@ pq-orbit
 <div class="soloDetails">
 <div><h3>Staying online</h3><p>Keep your validator online. You can be chosen to propose a block in any epoch. Your chances depend on your effective balance.</p></div>
 <div><h3>When selected</h3><p>Vote on the latest block and on checkpoints. You may also help check whether a block's payload arrived on time. The wait between votes can vary.</p></div>
-<div><h3>Rewards and penalties</h3><p>Each orbit vote earns more and each missed vote costs more. Over time, expected attestation rewards per ETH stay similar to today's, with bigger swings.</p><p>If finality stalls, an unslashed validator outside the core faces an extra penalty only when selected. The regular rate applies.</p></div>
+<div><h3>Rewards and penalties</h3><p>Each orbit vote earns more and each missed vote costs more. Over time, expected attestation rewards per ETH stay similar to today's, with bigger swings.</p><p>If finality stalls, offline validators outside the core only incur additional inactivity penalties when selected for the orbit. These penalties aren't multiplied, so they lose less ETH than offline core validators. This assumes they haven't been slashed.</p></div>
 </div>
 </details>
 </section>
