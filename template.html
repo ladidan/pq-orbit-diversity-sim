@@ -713,8 +713,8 @@ function renderLevels(){
  const i=comparison,level=levels[i],t=results[i],base=baseline[i];
  const a=baseline[2].count,b=results[2].count;
  $('thresholdHelp').dataset.help='How many allocators does it take to reach each threshold? '+
-  (a&&b?'For two thirds, '+a+' → '+b+' means the top '+a+' on mainnet and the top '+b+' in the simulated core.':
-   'The left number is for mainnet and the right is for the simulated core. A dash means all named allocators together fall short.');
+  (a&&b?'For two thirds, '+a+' → '+b+' means the top '+a+' on mainnet today and the top '+b+' in the simulated core.':
+   'The left number is for mainnet today and the right is for the simulated core. A dash means all named allocators together fall short.');
  $('markers').innerHTML=levels.map((l,k)=>{
   const a=2*Math.PI*l.num/l.den;
   const position='left:'+(50+46.5*Math.sin(a))+'%;top:'+(50-46.5*Math.cos(a))+'%';
@@ -873,7 +873,7 @@ function render(){
   ['pie','Active stake in core',pct(model.eth/current.active),'','The core holds '+volume(model.eth)+' of the '+volume(current.active)+' ETH staked in total. The voting thresholds use only the ETH in the core.'],
   ['layers','Core seats','6,144','','Each seat goes to one validator. At '+fmt(cap)+' ETH per validator, the core can hold up to '+volume(limit)+' ETH. Votes carry more weight when backed by more ETH.'],
   ['cut','Smallest core balance',fmt(model.cutoff),'ETH',cutoffHelp,usd],
-  ['people','Named allocators',named.length,'','These allocators account for '+pct(1-(missing?.weight||0)/divisor(model),1)+' of core ETH. Unattributed ETH still counts toward every threshold.']
+  ['people','Allocators in the core',named.length,'','Only allocators identified in the data are counted. They represent '+pct(1-(missing?.weight||0)/divisor(model),1)+' of core ETH. Unattributed ETH still counts toward every threshold.']
  ];
  $('stats').innerHTML=stats.map(([icon,label,value,unit,help,extra=''])=>'<button class="stat" data-help="'+safe(help)+'"><span class="row"><svg><use href="#'+icon+'"/></svg><span>'+label+'</span></span><span class="value">'+value+'<span class="unit">'+unit+'</span>'+extra+'</span></button>').join('');
  renderLevels();legend();
