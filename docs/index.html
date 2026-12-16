@@ -154,6 +154,7 @@ h2{font-size:1.25rem;font-weight:610}
 .meta a{padding-left:13px;border-left:1px solid var(--border)}
 .hero p{font-size:1rem;color:var(--secondary);line-height:1.57;text-wrap:pretty}
 .intro p+p{margin-top:10px;color:var(--text);font-weight:490;text-wrap:balance}
+.intro p+p span{display:inline-block;max-width:100%}
 .hero strong{color:var(--text);font-weight:560}
 .help,.stat{cursor:help}
 .hero .help,.solo .help,.barLabel .help{text-decoration:underline dotted var(--dim);text-underline-offset:4px}
@@ -419,7 +420,7 @@ pq-orbit
 </div>
 <div class="intro">
 <p>The <a href="https://github.com/ethereum/lean-xmss">post-quantum signatures</a> proposed for Ethereum are about 20× the size of today’s BLS signatures and can’t easily be combined into one. To let Ethereum switch before reliable signature aggregation is ready, <strong>pq-orbit</strong> proposes capping how many validators vote each epoch. The highest-balance eligible validators form the <strong><button type="button" class="help" data-help="Core validators vote every epoch. Other validators vote only when randomly selected for the orbit.">core</button></strong>, and only their votes count toward the chain head and finality.</p>
-<p>How much stake would they represent, and how many entities would it take to cross consensus-critical thresholds?</p>
+<p>How much stake would they represent, <span>and how many entities</span> <span>would it take</span> <span>to cross consensus-critical thresholds?</span></p>
 </div>
 </section>
 <section class="lab" id="cases" aria-label="Consolidation scenarios">
