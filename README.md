@@ -2,9 +2,9 @@
 
 [Open the simulator](https://ladidan.github.io/pq-orbit-diversity-sim/)
 
-A preliminary simulation of Ethereum’s proposed pq-orbit voting core. Compare a dated snapshot of public validator balances with two consolidation scenarios. The page shows which groups cross voting thresholds and what the proposal could mean for solo stakers.
+A preliminary simulation of Ethereum's proposed pq-orbit voting core. Compare a dated snapshot of public validator balances with two consolidation scenarios. The page shows which groups cross voting thresholds and what the proposal could mean for solo stakers.
 
-The sun or moon button switches themes. The page opens in dark mode by default and remembers the visitor’s choice in the browser.
+The sun or moon button switches themes. The page opens in dark mode by default and remembers the visitor's choice in the browser.
 
 ## Publish on demand
 
@@ -64,7 +64,7 @@ The 2,048 ETH comparison keeps the current cap and ordinary queue throughout. Se
 
 - **Heze (H*) start.** This alternative raises the cap on May 1, 2027 for comparison. The higher cap still needs a hard fork. The model caps balances at 2,048 ETH until H*, then allows regular consolidations up to 8,192 ETH until Izar. This is the default higher-cap experiment.
 - **Izar (I*) start.** The current cap lasts through the ordinary phase. The higher cap first applies to the preregistered batch. This follows the separation between [registration in Heze](https://github.com/ethereum/consensus-specs/pull/5987) and [processing at the PQ fork](https://github.com/ethereum/consensus-specs/pull/5989) being discussed. With no batch the result matches the 2,048 ETH comparison.
-- **Mass consolidations at Izar.** Under the [draft transition rules](https://github.com/ethereum/EIPs/blob/92808c5065daa5690cd46c1e6973bd30e8ae6be2/EIPS/eip-8558.md#maximum-effective-balance), eligible preregistered consolidations happen once before the first core is chosen and consume no ordinary churn. The simulation tests 0%, 50% and 100% of each group’s remaining source ETH in the packing plan. The default is 0% because the public snapshot does not measure intentions. At 50%, whole validators may leave some of the budget unused. At 100%, all planned transfers succeed. It tests an extreme case. Actual participation and the best possible packing are unknown.
+- **Mass consolidations at Izar.** Under the [draft transition rules](https://github.com/ethereum/EIPs/blob/92808c5065daa5690cd46c1e6973bd30e8ae6be2/EIPS/eip-8558.md#maximum-effective-balance), eligible preregistered consolidations happen once before the first core is chosen and consume no ordinary churn. The simulation tests 0%, 50% and 100% of each group's remaining source ETH in the packing plan. The default is 0% because the public snapshot does not measure intentions. At 50%, whole validators may leave some of the budget unused. At 100%, all planned transfers succeed. It tests an extreme case. Actual participation and the best possible packing are unknown.
 
 The [December 15 PQ-CL discussion](https://github.com/ethereum/eth-rnd-archive/blob/cbe7a566b141650ea6e95c1e0f11fde106a2d24c/pq-cl/_threads/Add%20support%20for%20PQ%20registration%20consolid/2026-12-15.json#L404-L428) also considers processing requests from the regular queue in bulk at the fork. This dashboard follows the PQ registration route in EIP-8558. Under its [fork transition rules](https://github.com/ethereum/EIPs/blob/92808c5065daa5690cd46c1e6973bd30e8ae6be2/EIPS/eip-8558.md#fork-transition), pending regular requests keep their order and the usual churn limit applies to subsequent consolidations.
 
@@ -72,10 +72,10 @@ Update the target dates for G*, H* and I* in [projections.csv](projections.csv) 
 
 ### How consolidations are counted
 
-Keep total effective ETH fixed. Group only known validators sharing the same withdrawal address, operator and allocator. Hold unlabelled stake fixed. Apply the same rules to every group. Neither pace models any organisation’s plans.
+Keep total effective ETH fixed. Group only known validators sharing the same withdrawal address, operator and allocator. Hold unlabelled stake fixed. Apply the same rules to every group. Neither pace models any organisation's plans.
 
 1. For each ordinary phase, add the daily budgets from its first day through the day before the next phase. The new rate applies for the entire day of the targeted fork. Unused capacity before a cap increase expires. Below the higher cap, allocate that budget proportionally to 0x01 stake, consolidating the smallest keys into the largest compatible targets. An eligible source can upgrade to become a target. Existing 0x02 keys only receive stake in this phase.
-2. Once 8,192 ETH applies, allow both 0x01 and 0x02 sources. Within each group, take the largest compounding key as the target and add the largest remaining compounding key if it fits, otherwise try the smallest. Fill spare room with whole 0x01 balances. During ordinary processing, remaining 0x01 keys may upgrade to form additional targets. Allocate the ordinary budget pro rata across each group’s planned source ETH, skipping sources that exceed the remaining allowance. A fresh plan is built for Izar from the balances left by regular consolidations. At Izar only existing compounding targets qualify.
+2. Once 8,192 ETH applies, allow both 0x01 and 0x02 sources. Within each group, take the largest compounding key as the target and add the largest remaining compounding key if it fits, otherwise try the smallest. Fill spare room with whole 0x01 balances. During ordinary processing, remaining 0x01 keys may upgrade to form additional targets. Allocate the ordinary budget pro rata across each group's planned source ETH, skipping sources that exceed the remaining allowance. A fresh plan is built for Izar from the balances left by regular consolidations. At Izar only existing compounding targets qualify.
 3. Each source goes to one target, and no target feeds another in the same pass. Four 2,048 ETH keys can leave one 8,192 ETH key. The 6,144 ETH transferred counts against ordinary churn or is exempt when preregistered for Izar. The dashboard counts the three 2,048 ETH source keys. If a validator receives ETH before Izar and consolidates its balance into another validator at Izar, the ETH it received counts in both totals. Total stake stays the same.
 4. Recompute the initial core from the resulting balances. Hover or tap an allocator to compare expected seats with the snapshot. At 2,048 ETH, the 6,144 seats can hold at most 12,582,912 ETH. Once filled, additional consolidation can still change which validators enter. The orbit wait time uses the remaining validator count, uniform sampling and 384 seconds per epoch.
 

@@ -266,6 +266,7 @@ class CoreTest(unittest.TestCase):
             for end in day["horizons"]:
                 self.assertGreater(end, day["date"])
                 expected.update(f"{cap}-{case}-{end}" for cap in ROUTES for case in build.CASES)
+            self.assertNotRegex(save.call_args.args[1], r"[\u2018\u2019]|&[lr]squo;")
             self.assertNotIn("Export CSV", save.call_args.args[1])
             self.assertIn(f"/blob/{build.EIP_REVISION}/EIPS/eip-8558.md", save.call_args.args[1])
             self.assertNotIn("__EIP_REVISION__", save.call_args.args[1])

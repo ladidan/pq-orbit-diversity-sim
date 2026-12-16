@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pq-orbit · Voting power on Ethereum</title>
-<meta name="description" content="How much stake would the 6,144 core validators represent? How many allocators would it take to reach two thirds of the core’s voting power?">
+<meta name="description" content="How much stake would the 6,144 core validators represent? How many allocators would it take to reach two thirds of the core's voting power?">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ladidan.github.io/pq-orbit-diversity-sim/">
 <meta property="og:title" content="pq-orbit · Voting power on Ethereum">
-<meta property="og:description" content="How much stake would the 6,144 core validators represent? How many allocators would it take to reach two thirds of the core’s voting power?">
+<meta property="og:description" content="How much stake would the 6,144 core validators represent? How many allocators would it take to reach two thirds of the core's voting power?">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="pq-orbit · Voting power on Ethereum">
-<meta name="twitter:description" content="How much stake would the 6,144 core validators represent? How many allocators would it take to reach two thirds of the core’s voting power?">
+<meta name="twitter:description" content="How much stake would the 6,144 core validators represent? How many allocators would it take to reach two thirds of the core's voting power?">
 <script>
 let preferredTheme;
 try{preferredTheme=localStorage.getItem('pq-orbit-theme')}catch{}
@@ -326,7 +326,7 @@ pq-orbit
 <div class="meta"><button type="button" class="help" id="snapshotHelp"><time id="stamp"></time></button><a href="https://github.com/ethereum/EIPs/blob/__EIP_REVISION__/EIPS/eip-8558.md">Draft EIP-8558 ↗</a></div>
 </div>
 <div class="intro">
-<p>The <a href="https://github.com/ethereum/lean-xmss">post-quantum signatures</a> proposed for Ethereum are about 20× the size of today’s BLS signatures and can’t easily be combined into one. To let Ethereum switch before reliable signature aggregation is ready, <strong>pq-orbit</strong> proposes capping how many validators vote each epoch. The highest-balance eligible validators form the <strong><button type="button" class="help" data-help="Core validators vote every epoch. Other validators vote only when randomly selected for the orbit.">core</button></strong>, and only their votes count toward the chain head and finality.</p>
+<p>The <a href="https://github.com/ethereum/lean-xmss">post-quantum signatures</a> proposed for Ethereum are about 20× the size of today's BLS signatures and can't easily be combined into one. To let Ethereum switch before reliable signature aggregation is ready, <strong>pq-orbit</strong> proposes capping how many validators vote each epoch. The highest-balance eligible validators form the <strong><button type="button" class="help" data-help="Core validators vote every epoch. Other validators vote only when randomly selected for the orbit.">core</button></strong>, and only their votes count toward the chain head and finality.</p>
 <p>How much stake would they represent, <span>and how many entities</span> <span>would it take</span> <span>to cross consensus-critical thresholds?</span></p>
 </div>
 </section>
@@ -381,7 +381,7 @@ pq-orbit
 <div id="comparison"></div>
 <div id="insight" aria-live="polite"></div>
 <details class="breakdown"><summary id="why"></summary><div id="members"></div></details>
-<p class="sub">An allocator’s operators can vote independently.</p></section>
+<p class="sub">An allocator's operators can vote independently.</p></section>
 </div></div>
 <section class="duties" aria-labelledby="dutyTitle">
 <h2 id="dutyTitle">Who votes each epoch?</h2>
@@ -411,8 +411,8 @@ pq-orbit
 <details id="solo"><summary>Duties, rewards and penalties<svg aria-hidden="true"><use href="#down"/></svg></summary>
 <div class="soloDetails">
 <div><h3>Staying online</h3><p>Keep your validator online. You can be chosen to propose a block in any epoch. Your chances depend on your effective balance.</p></div>
-<div><h3>When selected</h3><p>Vote on the latest block and on checkpoints. You may also help check whether a block’s payload arrived on time. The wait between votes can vary.</p></div>
-<div><h3>Rewards and penalties</h3><p>Each orbit vote earns more and each missed vote costs more. Over time, expected attestation rewards per ETH stay similar to today’s, with bigger swings.</p><p>If finality stalls, an unslashed validator outside the core faces an extra penalty only when selected. The regular rate applies.</p></div>
+<div><h3>When selected</h3><p>Vote on the latest block and on checkpoints. You may also help check whether a block's payload arrived on time. The wait between votes can vary.</p></div>
+<div><h3>Rewards and penalties</h3><p>Each orbit vote earns more and each missed vote costs more. Over time, expected attestation rewards per ETH stay similar to today's, with bigger swings.</p><p>If finality stalls, an unslashed validator outside the core faces an extra penalty only when selected. The regular rate applies.</p></div>
 </div>
 </details>
 </section>
@@ -423,7 +423,7 @@ pq-orbit
 <article>
 <p id="tie"></p>
 <details name="methodology"><summary>How does a validator get in?</summary>
-<p>pq-orbit ranks eligible validators by effective balance, the ETH that counts toward a vote. The simulation assumes all active validators register and qualify because the data doesn’t flag exits or slashings.</p>
+<p>pq-orbit ranks eligible validators by effective balance, the ETH that counts toward a vote. The simulation assumes all active validators register and qualify because the data doesn't flag exits or slashings.</p>
 <p>The simulation models which validators would form the core when pq-orbit goes live. If several validators have the same balance at the cutoff, a random draw decides who gets the remaining seats. The dashboard shows their expected shares. Subsequent changes to core membership are not modelled.</p></details>
 <details name="methodology"><summary>How do the projections work?</summary>
 <p id="caseMethod"></p>
@@ -433,9 +433,9 @@ pq-orbit
 <details name="methodology"><summary>How do mass consolidations work?</summary>
 <p id="forkMethod"></p>
 <p>Eligible validators can request consolidations through the PQ registration contract even if they never join the core. Izar processes them before choosing the first core, without using the regular consolidation allowance. The simulation leaves pending regular requests in the queue.</p>
-<p>After regular consolidations, the model checks how much ETH can still move into existing compounding validators under the 8,192 ETH cap. The percentage applies separately to each group sharing a withdrawal address, operator and allocator. The receiver’s existing balance doesn’t count.</p>
+<p>After regular consolidations, the model checks how much ETH can still move into existing compounding validators under the 8,192 ETH cap. The percentage applies separately to each group sharing a withdrawal address, operator and allocator. The receiver's existing balance doesn't count.</p>
 <p>Take four validators with 2,048 ETH each. One keeps its balance and can receive the other three, so 6,144 ETH could move. The 50% option limits transfers to 3,072 ETH. The model moves balances in full, so only one validator transfers 2,048 ETH. Two would transfer 4,096 ETH and exceed the limit.</p>
-<p>At 100%, every consolidation in the model’s plan goes through. Actual participation is unknown. The model assumes receivers register first and all requests are finalized in time.</p>
+<p>At 100%, every consolidation in the model's plan goes through. Actual participation is unknown. The model assumes receivers register first and all requests are finalized in time.</p>
 <p>Suppose a validator receives 32 ETH before Izar, then consolidates its full balance into another validator at Izar. Those 32 ETH count in both totals. Total stake stays the same.</p>
 <p>The model excludes queue delays, invalid registrations and exits.</p></details>
 <details name="methodology"><summary>Whose votes count?</summary>
@@ -463,7 +463,7 @@ const priceNote=quote?'Coinbase ETH/USD at '+current.time.slice(11,16)+' UTC on 
 const pct=(x,precision=2)=>(x*100).toFixed(precision)+'%';
 const eth=n=>(n/1e6).toFixed(2)+'M';
 const safe=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const short=r=>r.name.replace(/ \(formerly [^)]+\)$/,'');
+const short=r=>r.name.replace(/[\u2018\u2019]/g,"'").replace(/ \(formerly [^)]+\)$/,'');
 
 function readTheme(){
  const css=getComputedStyle(document.documentElement);
@@ -499,7 +499,7 @@ function allocatorColor(id){
 }
 const levels=[
  {key:'third',target:'exceeding one third',label:'> ⅓',name:'Stall finality',tone:'var(--ice)',num:1,den:3,
-  info:'If more than a third of core stake stops voting, the rest can’t reach two thirds. Blocks can still arrive while finality stalls.'},
+  info:'If more than a third of core stake stops voting, the rest can\'t reach two thirds. Blocks can still arrive while finality stalls.'},
  {key:'half',target:'exceeding half',label:'> ½',name:'Fork choice',tone:'var(--mint)',num:1,den:2,
   info:'A majority can tip the choice between competing blocks. Timing, a temporary boost for a timely block and past checkpoints still limit which blocks can be replaced.'},
  {key:'twoThirds',target:'reaching two thirds',label:'≥ ⅔',name:'Finalize',tone:'var(--gold)',num:2,den:3,
@@ -854,7 +854,7 @@ function render(){
  const interval=Math.max(1,(model.validators-6144)/2048);
  $('chance').textContent=pct(1/interval,3);
  $('cadence').textContent=(interval*384/3600).toFixed(1)+' hours';
- $('odds').textContent='You can still stake with 32\u00a0ETH. That’s below the '+fmt(model.cutoff)+'\u00a0ETH core cutoff in this '+(observed?'snapshot':'scenario')+', so you’d vote only when selected for the orbit.';
+ $('odds').textContent='You can still stake with 32\u00a0ETH. That\'s below the '+fmt(model.cutoff)+'\u00a0ETH core cutoff in this '+(observed?'snapshot':'scenario')+', so you\'d vote only when selected for the orbit.';
  const tie=fmt(model.drawn)+' of '+fmt(model.tied)+' validators at '+fmt(model.cutoff)+' ETH get a seat. A random draw breaks ties.';
  const estimate=quote?compactUsd(model.cutoff*quote.price)+' USD':'';
  const usd=estimate?'<span class="usd">≈ '+estimate+'</span>':'';
@@ -869,7 +869,7 @@ function render(){
  renderLevels();legend();
  $('tie').textContent='The 6,144 largest eligible validators get in. '+tie;
  $('caseMethod').textContent='The base case uses a '+win.days+'-day average of '+basePace+', based on '+fmt(win.sources)+' completed or pending requests through '+dateText({time:win.end})+'. Assuming '+win.sourceETH+' ETH per source validator, the model applies a daily limit of '+fmt(base)+' ETH.';
- $('churnMethod').textContent='The optimistic case uses the full consolidation limit of '+allowance+'. The model assumes EIP-8061 takes effect at Glamsterdam and holds active stake fixed. Unused capacity doesn’t carry over when the balance cap rises.';
+ $('churnMethod').textContent='The optimistic case uses the full consolidation limit of '+allowance+'. The model assumes EIP-8061 takes effect at Glamsterdam and holds active stake fixed. Unused capacity doesn\'t carry over when the balance cap rises.';
  $('source').textContent='Epoch '+fmt(current.epoch)+' · '+dateText(current)+' · '+current.time.slice(11,16)+' UTC';
  $('provenance').textContent=$('source').textContent+' · '+fmt(current.validators)+' active validators · '+volume(current.active)+' ETH. Stakalytics '+current.commit.slice(0,10)+'.';
 }
