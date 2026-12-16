@@ -514,25 +514,25 @@ pq-orbit
 <div class="between head"><h2 id="modalTitle">Methodology</h2><button id="close" aria-label="Close methodology"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
 <article>
 <p id="tie"></p>
-<details><summary>How does a validator get in?</summary>
+<details name="methodology"><summary>How does a validator get in?</summary>
 <p>pq-orbit ranks eligible validators by effective balance, the ETH that counts toward a vote. The simulation assumes all active validators register and qualify because the data doesn’t flag exits or slashings.</p>
 <p>For the first core, the simulation averages over possible draws among validators tied at the cutoff. When all seats are tied, the odds near a threshold describe how often a fixed group reaches it in a random draw without replacement. In later epochs, pq-orbit gives existing members priority and limits new entries.</p></details>
-<details><summary>How do the projections work?</summary>
+<details name="methodology"><summary>How do the projections work?</summary>
 <p id="caseMethod"></p>
 <p id="churnMethod"></p>
 <p>Until the cap rises, 0x01 validators can consolidate into balances of up to 2,048 ETH. With the higher cap, existing compounding validators can also consolidate. Through the regular queue, combining four 2,048 ETH validators uses 6,144 ETH of churn. One validator keeps its balance and receives the other three.</p>
 <p>Each group gets a share of the allowance proportional to its eligible stake. The model groups validators by withdrawal address, operator and allocator. It assumes permission to consolidate within each group. Total stake and unlabelled balances stay fixed.</p></details>
-<details><summary>How do mass consolidations work?</summary>
+<details name="methodology"><summary>How do mass consolidations work?</summary>
 <p id="forkMethod"></p>
 <p>Eligible validators can request consolidations through the PQ registration contract even if they never join the core. Izar processes them before choosing the first core, without using the regular consolidation allowance. The simulation leaves pending regular requests in the queue.</p>
 <p>After regular consolidations, the model checks how much ETH can still move into existing compounding validators under the 8,192 ETH cap. The percentage applies separately to each group sharing a withdrawal address, operator and allocator. The receiver’s existing balance doesn’t count.</p>
 <p>For example, combining four 2,048 ETH validators moves 6,144 ETH. With the 50% option, the group has a budget of 3,072 ETH. Only one 2,048 ETH balance fits because each source must transfer its entire balance.</p>
 <p>At 100%, every consolidation in the model’s plan goes through. Actual participation is unknown. The model assumes receivers register first and all requests are finalized in time.</p>
 <p>Volumes count transfers. ETH that moves before the fork can move again at I*. The model excludes queue delays, invalid registrations and exits.</p></details>
-<details><summary>Whose votes count?</summary>
+<details name="methodology"><summary>Whose votes count?</summary>
 <p>Each side ranks named allocators separately. “Mainnet today” uses all active ETH on the snapshot date. The simulation uses expected core ETH. Both totals include unattributed stake. The comparison uses unrounded shares. Labels reveal little about where validators run or who holds the keys.</p>
 <p>Finality uses the current core. To choose the latest block, Ethereum looks at who was in the core at the last justified checkpoint. A validator that left the core since then can still have its latest orbit vote count.</p></details>
-<details><summary>Data &amp; sources</summary><p id="provenance"></p>
+<details name="methodology"><summary>Data &amp; sources</summary><p id="provenance"></p>
 <p><a href="https://eips.ethereum.org/EIPS/eip-8061">EIP-8061 consolidation limits ↗</a> · <a href="https://ethereum.org/roadmap/glamsterdam/">Glamsterdam target date ↗</a></p><p id="quoteSource" hidden><a id="quoteLink">Coinbase ETH/USD ↗</a></p>
 <p><a href="https://pintail.xyz/staking/treemap/data/dataset/README.md">Stakalytics data dictionary ↗</a> · <a href="https://eips.ethereum.org/EIPS/eip-8561">Draft EIP-8561 ↗</a> · <a href="https://github.com/ethereum/EIPs/blob/92808c5065daa5690cd46c1e6973bd30e8ae6be2/EIPS/eip-8558.md">Draft EIP-8558 ↗</a> · <a href="https://github.com/ethereum/pm/blob/5aafd2eaa8931f26f14743bfee770b25185cc229/.github/ACDbot/artifacts/pqcl/2026-12-15_010/transcript_corrected.vtt#L3133-L3213">PQ-CL discussion ↗</a></p></details>
 </article></dialog>
@@ -967,7 +967,16 @@ if(quote){
  $('quoteLink').href=quote.url;
  $('quoteSource').prepend(priceNote+' ');
 }
-$('method').onclick=()=>$('info').showModal();
+// Collapsing a long answer above the next question can move it behind the sticky title.
+const methodology=$('info');
+for(const question of methodology.querySelectorAll('details')){
+ question.addEventListener('toggle',()=>{
+  if(question.open&&methodology.open){
+   methodology.scrollTop=question.offsetTop-methodology.querySelector('.head').offsetHeight;
+  }
+ });
+}
+$('method').onclick=()=>methodology.showModal();
 $('close').onclick=()=>$('info').close();
 render();
 </script>
