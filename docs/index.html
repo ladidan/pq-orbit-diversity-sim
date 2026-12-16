@@ -390,7 +390,6 @@ summary{cursor:pointer;font-size:1rem;font-weight:540}summary::marker{color:var(
 /* The comparison shares the existing threshold panel and ring controls. */
 .thresholds{min-width:0;padding:21px 23px 20px;gap:14px}
 .thresholds .head{padding:0;gap:3px 12px}
-.thresholds .head a{font-size:.875rem}
 .thresholds .sub{padding:0;max-width:none;font-size:.9rem;line-height:1.45}
 .compareLabel{display:flex;justify-content:space-between;align-items:center;gap:3px 8px;flex-wrap:wrap;font-size:.9375rem;color:var(--secondary);margin-bottom:8px}
 .compareLabel strong,.barLabel.today,.pair{color:var(--text);font-weight:600}
@@ -422,7 +421,12 @@ summary{cursor:pointer;font-size:1rem;font-weight:540}summary::marker{color:var(
 .breakdown summary{font-size:.9375rem;color:var(--text)}
 .breakdown p{margin:8px 0}
 .breakdown b{font-weight:600;color:var(--text)}
-.choices [data-case=snapshot]{flex:1.55;line-height:1.15}
+.choices [data-case]{line-height:1.2;text-wrap:balance}
+.choices [data-case=snapshot]{flex:1.45}
+.choices [data-case=optimistic]{flex:1.25}
+@media(max-width:1100px){.choices [data-case]{flex:1;padding-inline:2px}}
+@media(max-width:820px) and (min-width:500px){.choices [data-case=snapshot]{flex:1.3}}
+@media(max-width:365px){.choices [data-case]{font-size:.875rem}}
 @media(min-width:981px){.panels{grid-template-columns:1.46fr 1fr}}
 @media(max-width:1180px){.thresholds{padding:18px 16px}.thresholds .head h2{font-size:1.15rem}}
 @media(max-width:980px){.thresholds{padding:18px 22px}}
@@ -462,9 +466,9 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <div>
 <div class="field">Consolidation pace</div>
 <div class="choices" role="group" aria-label="Consolidation case">
-<button data-case="snapshot" aria-pressed="true" data-help="What would the core look like with the balances in this snapshot? This scenario assumes no further consolidations.">Snapshot balances</button>
-<button data-case="base" aria-pressed="false">Base</button>
-<button data-case="optimistic" aria-pressed="false">Optimistic</button>
+<button data-case="snapshot" aria-pressed="true" data-help="Use the balances in the snapshot with no further consolidations.">Snapshot balances</button>
+<button data-case="base" aria-pressed="false">Base case</button>
+<button data-case="optimistic" aria-pressed="false">Optimistic case</button>
 </div></div>
 <div>
 <div class="field">Cap per validator <span id="capStatus"></span></div>
@@ -502,8 +506,7 @@ pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethe
 <div class="legend" id="legend"></div></div>
 </section>
 <section class="thresholds">
-<div class="between head"><h2><button class="help" data-help="Add the largest named allocators until they cross the line. Mainnet uses all active stake in the snapshot. The simulated core uses expected shares after tie-breaking.">Voting thresholds</button></h2>
-<a href="https://pintail.xyz/staking/treemap/" target="_blank" rel="noopener">Mainnet treemap ↗</a></div>
+<div class="head"><h2><button class="help" id="thresholdHelp">Voting thresholds</button></h2></div>
 <div><div class="compareLabel"><span>Allocators<span class="wideOnly"> needed</span></span> <span><strong>Mainnet today</strong> <span>→</span> <b>pq-orbit</b></span></div>
 <div id="levels" role="group" aria-label="Compare voting thresholds"></div></div>
 <div id="comparison"></div>
@@ -727,8 +730,8 @@ function drawRing(){
    c.strokeStyle=colors.spokes[1];c.lineWidth=1.8;c.stroke();c.restore();
   }
   const g=groups[focus], t=results[selected]?.count?results[selected]:null;
-  $('hub').innerHTML=g?'<small>'+safe(g.name)+'</small><strong class="small" style="color:var(--hub-color,'+g.color+')">'+pct(g.weight)+'</strong><small>of core ETH</small>':
-   t?'<small>'+safe(t.count<=2?t.members.map(short).join(' + '):'Top '+t.count)+'</small><strong class="small">'+pct(t.part)+'</strong><small>of core ETH</small>':
+  $('hub').innerHTML=g?'<small>'+safe(g.name)+'</small><strong class="small" style="color:var(--hub-color,'+g.color+')">'+volume(g.weight*model.eth)+'</strong><small>Core ETH</small>':
+   t?'<small>'+safe(t.count<=2?t.members.map(short).join(' + '):'Top '+t.count)+'</small><strong class="small">'+volume(t.part*model.eth)+'</strong><small>Core ETH</small>':
    '<svg class="eth"><use href="#eth"/></svg><strong>'+eth(model.eth)+'</strong><small>Core ETH</small>';
  };
 }
@@ -754,8 +757,7 @@ function legend(){
   const inferred=g.rows.reduce((n,r)=>n+(r.inferred||0),0)/model.tied;
   const seats=g.rows.reduce((n,r)=>n+r.seats,0)/model.tied;
   const projected=scenario!=='snapshot';
-  const lines=[(projected?'Projected core stake: ':'Core stake: ')+volume(amount)+' ETH',
-   'Expected core seats: '+seatCount(seats)];
+  const lines=['Expected core seats: '+seatCount(seats)];
   if(projected){
    const ids=new Set(g.rows.map(r=>r.id));
    const snapshot=current.models.snapshot;
@@ -763,7 +765,7 @@ function legend(){
    const count=seatCount(prior);
    lines.push('With snapshot balances: '+count+(count==='1'||count==='<1'?' seat':' seats'));
   }
-  if(inferred)lines.push(pct(inferred/amount,1)+' of this share is estimated.');
+  if(inferred)lines.push(pct(inferred/amount,1)+' of this stake is estimated.');
   b.dataset.helpTitle=g.name;
   b.dataset.help=lines.join('\n');
   b.onmouseenter=b.onfocus=()=>highlight(i);b.onmouseleave=b.onblur=()=>highlight(pinned);
@@ -802,6 +804,10 @@ function compareBar(label,source,result){
 }
 function renderLevels(){
  const i=comparison,level=levels[i],t=results[i],base=baseline[i];
+ const a=baseline[2].count,b=results[2].count;
+ $('thresholdHelp').dataset.help='How many allocators does it take to reach each threshold? '+
+  (a&&b?'For two thirds, '+a+' → '+b+' means the top '+a+' on mainnet and the top '+b+' in the simulated core.':
+   'The left number is for mainnet and the right is for the simulated core. A dash means all named allocators together fall short.');
  $('markers').innerHTML=levels.map((l,k)=>{
   const a=2*Math.PI*l.num/l.den;
   const position='left:'+(50+46.5*Math.sin(a))+'%;top:'+(50-46.5*Math.cos(a))+'%';
@@ -902,7 +908,7 @@ function render(){
  const high=cap===8192;
  const highButton=document.querySelector('[data-cap="8192"]');
  highButton.disabled=observed;
- highButton.dataset.help=observed?'The snapshot uses the current cap. Choose Base or Optimistic to try 8,192 ETH.':'Try raising the cap at Heze or Izar. Four compatible 2,048 ETH validators could become one 8,192 ETH validator.';
+ highButton.dataset.help=observed?'The snapshot uses the current cap. Choose a projection to try 8,192 ETH.':'Try raising the cap at Heze or Izar. Four compatible 2,048 ETH validators could become one 8,192 ETH validator.';
  $('fork').hidden=!high;
  const target=horizon?dateText({time:horizon+'T00:00:00Z'}):'';
  $('capStatus').textContent=cap===2048?'· Current':'· Hypothetical';
@@ -931,20 +937,19 @@ function render(){
   $('flows').dataset.help=fmt(model.before)+' ETH moved under the 2,048 cap and '+volume(model.after.eth)+' ETH under the higher cap before I*. At I*, '+fmt(model.batch.sources)+' validators move '+volume(model.batch.eth)+' ETH. The same ETH can move in both stages.';
  }
  document.querySelector('[data-case="base"]').dataset.help='What if consolidations continue at the pace observed over '+win.days+' days? That’s about '+fmt(base)+' ETH a day.';
- document.querySelector('[data-case="optimistic"]').dataset.help='Optimistic uses the full consolidation limit of '+allowance+'. These limits assume EIP-8061.';
+ document.querySelector('[data-case="optimistic"]').dataset.help='The optimistic case uses the full consolidation limit of '+allowance+'. These limits assume EIP-8061.';
  const limit=6144*cap,room=limit-model.eth;
  const sameVolume=!observed&&!high&&current.models['2048-base-'+horizon].moved===current.models['2048-optimistic-'+horizon].moved;
  const explanation=sameVolume?'Both scenarios consolidate the same amount of ETH under this cap.':room===0?'All 6,144 seats are at the cap. Further consolidations can still change who gets a seat.':
   room/limit<.01?'Only '+volume(room)+' ETH of room remains across all 6,144 seats.':
   'The core gains '+volume(model.eth-current.models.snapshot.eth)+' ETH compared with the snapshot.';
- if(observed){
-  $('scenarioText').innerHTML='No further consolidations.';
- }else if(high){
+ $('scenarioText').hidden=observed;
+ if(high){
   const full=model.after.fullSources+model.batch.fullSources;
   const gain=model.eth-current.models['2048-'+scenario+'-'+horizon].eth;
   const effect=gain===0?'Same core stake as at 2,048 ETH.':volume(Math.abs(gain))+' ETH '+(gain>0?'more':'less')+' in the core than at the 2,048 ETH cap.';
   $('scenarioText').innerHTML='<b>'+fmt(full)+' '+(full===1?'validator':'validators')+' at 2,048 ETH consolidated into larger validators.'+'</b> '+effect;
- }else{
+ }else if(!observed){
   $('scenarioText').innerHTML='<b>'+eth(model.moved)+' ETH consolidated by '+target+'</b> '+explanation;
  }
  document.querySelectorAll('[data-cap]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.cap===cap)));
@@ -966,8 +971,8 @@ function render(){
  $('stats').innerHTML=stats.map(([icon,label,value,unit,help,extra=''])=>'<button class="stat" data-help="'+safe(help)+'"><span class="row"><svg><use href="#'+icon+'"/></svg><span>'+label+'</span></span><span class="value">'+value+'<span class="unit">'+unit+'</span>'+extra+'</span></button>').join('');
  renderLevels();legend();
  $('tie').textContent='The 6,144 largest eligible validators get in. '+tie;
- $('caseMethod').textContent='Base uses '+fmt(base)+' ETH a day. The estimate uses '+fmt(win.sources)+' completed or pending consolidations over the '+win.days+' days through '+win.end+', assuming '+win.sourceETH+' ETH per source validator.';
- $('churnMethod').textContent='Optimistic uses the full consolidation limit of '+allowance+'. The model assumes EIP-8061 takes effect at Glamsterdam and holds active stake fixed. Unused capacity doesn’t carry over when the balance cap rises.';
+ $('caseMethod').textContent='The base case uses '+fmt(base)+' ETH a day. That estimate comes from '+fmt(win.sources)+' completed or pending consolidations over the '+win.days+' days through '+win.end+', assuming '+win.sourceETH+' ETH per source validator.';
+ $('churnMethod').textContent='The optimistic case uses the full consolidation limit of '+allowance+'. The model assumes EIP-8061 takes effect at Glamsterdam and holds active stake fixed. Unused capacity doesn’t carry over when the balance cap rises.';
  $('source').textContent='Epoch '+fmt(current.epoch)+' · '+dateText(current)+' · '+current.time.slice(11,16)+' UTC';
  $('provenance').textContent=$('source').textContent+' · '+fmt(current.validators)+' active validators · '+volume(current.active)+' ETH. Stakalytics '+current.commit.slice(0,10)+'.';
 }
