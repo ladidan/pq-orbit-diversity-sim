@@ -47,7 +47,6 @@ header{border-bottom:1px solid var(--line)}
 nav{height:66px}
 .brand{font-size:1.4rem;letter-spacing:-.045em;font-weight:650;gap:9px}
 .brand>svg{width:37px;height:37px;color:var(--mint)}
-.network{margin-left:9px;border-left:1px solid var(--line);padding-left:17px;color:var(--secondary);font-size:.875rem;font-weight:480;letter-spacing:-.01em;gap:6px}
 .eth{fill:currentColor;stroke:none;width:15px;height:21px}
 .btn,#close{font-size:.9375rem;font-weight:520;gap:8px;color:var(--text);padding:0 14px;min-height:39px;border:1px solid var(--border);background:var(--control);border-radius:8px}
 #theme,#close{display:grid;place-items:center;width:40px;padding:0}
@@ -235,7 +234,6 @@ summary:hover,summary::marker{color:var(--ice)}
 }
 @media(max-width:660px){
  :root{--pad:15px;--edge:13px}
- .network{display:none}
  nav{height:60px}
  .brand{gap:6px;font-size:1.2rem}
  .brand>svg{width:31px;height:31px}
@@ -311,7 +309,7 @@ summary:hover,summary::marker{color:var(--ice)}
 <header><nav class="wrap">
 <div class="brand row">
 <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13.8" stroke-width="2.3"/><ellipse cx="20" cy="20" rx="21" ry="6.8" transform="rotate(-37 20 20)" stroke-width="2"/><circle cx="31" cy="11.5" r="3.5" stroke="var(--panel)" stroke-width="1.5" fill="currentColor"/></svg>
-pq-orbit<span class="network row"><svg class="eth"><use href="#eth"/></svg> Ethereum Mainnet</span>
+pq-orbit
 </div>
 <div class="row actions"><button id="theme" type="button" class="btn outline" aria-label="Switch to light mode">
 <svg class="sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
