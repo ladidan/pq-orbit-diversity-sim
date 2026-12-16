@@ -445,7 +445,7 @@ pq-orbit
 </div></div>
 <div>
 <div class="field"><button class="help" id="batchHelp">Mass consolidations at Izar</button></div>
-<div class="choices dates" role="group" aria-label="Share of ETH that can still move at Izar">
+<div class="choices dates" role="group" aria-label="Share of ETH that can still be consolidated at Izar">
 <button data-batch="0" aria-pressed="true" data-help="Only the regular consolidation queue is used. No mass consolidations at Izar.">0%</button>
 <button data-batch="50" aria-pressed="false">Up to 50%</button>
 <button data-batch="100" aria-pressed="false">100%</button>
@@ -454,7 +454,7 @@ pq-orbit
 </div>
 <div class="timeline" id="timeline" hidden><div class="field"><button type="button" class="help" data-help="Actual fork dates may change.">Targeted fork dates</button> <span id="year"></span></div>
 <div class="milestones"><span>Heze <b id="hezeDate"></b></span><span aria-hidden="true">→</span><span>Izar <b id="izarDate"></b></span></div></div>
-<div class="flows" id="volumes" hidden><button id="flows" class="help" aria-label="Consolidation volumes before and at the fork"></button></div>
+<div class="flows" id="volumes" hidden><button id="flows" class="help" aria-label="ETH consolidated before and at Izar"></button></div>
 <div id="scenarioText" aria-live="polite"></div>
 </section>
 
@@ -528,7 +528,8 @@ pq-orbit
 <p>After regular consolidations, the model checks how much ETH can still move into existing compounding validators under the 8,192 ETH cap. The percentage applies separately to each group sharing a withdrawal address, operator and allocator. The receiver’s existing balance doesn’t count.</p>
 <p>Take four validators with 2,048 ETH each. One keeps its balance and can receive the other three, so 6,144 ETH could move. The 50% option limits transfers to 3,072 ETH. The model moves balances in full, so only one validator transfers 2,048 ETH. Two would transfer 4,096 ETH and exceed the limit.</p>
 <p>At 100%, every consolidation in the model’s plan goes through. Actual participation is unknown. The model assumes receivers register first and all requests are finalized in time.</p>
-<p>Volumes count transfers. ETH that moves before the fork can move again at I*. The model excludes queue delays, invalid registrations and exits.</p></details>
+<p>Suppose a validator receives 32 ETH before Izar, then consolidates its full balance into another validator at Izar. Those 32 ETH count in both totals. Total stake stays the same.</p>
+<p>The model excludes queue delays, invalid registrations and exits.</p></details>
 <details name="methodology"><summary>Whose votes count?</summary>
 <p>Each side ranks named allocators separately. “Mainnet today” uses all active ETH on the snapshot date. The simulation uses expected core ETH. Both totals include unattributed stake. The comparison uses unrounded shares. Labels reveal little about where validators run or who holds the keys.</p>
 <p>Finality uses the current core. To choose the latest block, Ethereum looks at who was in the core at the last justified checkpoint. A validator that left the core since then can still have its latest orbit vote count.</p></details>
@@ -914,10 +915,14 @@ function render(){
   const possible=atFork(100),half=atFork(50),remaining=model.validators+model.batch.sources;
   const total=volume(possible.potential)+' ETH';
   $('batchHelp').dataset.help='At Izar, eligible validators could combine their balances in one batch even if they never join the core. In this scenario, 100% means transferring '+total+' before the first core is chosen.';
-  document.querySelector('[data-batch="50"]').dataset.help='At Izar, consolidate up to half of the '+total+' that can still move. Here, '+fmt(half.sources)+' validators transfer '+volume(half.eth)+' ETH.';
+  document.querySelector('[data-batch="50"]').dataset.help='This scenario consolidates up to half of the '+total+' available at Izar. Here, '+fmt(half.sources)+' validators transfer '+volume(half.eth)+' ETH.';
   document.querySelector('[data-batch="100"]').dataset.help='100% means every transfer the model allows. Here, '+fmt(possible.sources)+' of '+fmt(remaining)+' validators transfer a total of '+total+'.';
   $('flows').innerHTML='<span>Before Izar</span><b>'+volume(model.moved)+' ETH</b><br><span>At Izar</span><b>'+volume(model.batch.eth)+' ETH</b>';
-  $('flows').dataset.help=fmt(model.before)+' ETH moved under the 2,048 cap and '+volume(model.after.eth)+' ETH under the higher cap before Izar. At Izar, '+fmt(model.batch.sources)+' validators move '+volume(model.batch.eth)+' ETH. The same ETH can move in both stages.';
+  const beforeIzar='Before Izar, validators consolidate '+volume(model.before)+' ETH under the 2,048 ETH cap'+
+   (model.after.eth?' and '+volume(model.after.eth)+' ETH under the 8,192 ETH cap.':'.');
+  $('flows').dataset.help=beforeIzar+(model.batch.eth?
+   ' At Izar, '+fmt(model.batch.sources)+' validators consolidate '+volume(model.batch.eth)+' ETH. Both totals can include the same ETH.':
+   ' This scenario assumes no mass consolidations at Izar.');
  }
  document.querySelector('[data-case="base"]').dataset.help='What if consolidations continue at the observed pace of '+basePace+'?';
  document.querySelector('[data-case="optimistic"]').dataset.help='The optimistic case uses the full consolidation limit of '+allowance+'. These limits assume EIP-8061.';
