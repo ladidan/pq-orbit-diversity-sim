@@ -52,7 +52,7 @@ nav{height:66px}
 #theme,#close{display:grid;place-items:center;width:40px;padding:0}
 #theme svg{width:19px;height:19px}
 [data-theme=dark] .moon,[data-theme=light] .sun{display:none}
-.hero{display:grid;grid-template-columns:42fr 58fr;align-items:center;gap:30px;padding:30px 0}
+.hero{display:grid;grid-template-columns:42fr 58fr;align-items:center;gap:21px calc(2 * var(--pad));padding:25px 0 20px}
 .eyebrow,.label{font-size:.8125rem;font-weight:590;letter-spacing:.085em;text-transform:uppercase}
 .eyebrow{color:var(--mint);margin-bottom:8px}
 h1{font-size:clamp(2rem,3.35vw,3rem);letter-spacing:-.055em;font-weight:620}
@@ -60,8 +60,10 @@ h2{font-size:1.25rem;font-weight:610}
 .meta{margin-top:13px;font-size:.9rem;gap:13px;color:var(--secondary);flex-wrap:wrap}
 .meta a{padding-left:13px;border-left:1px solid var(--border)}
 .hero p{font-size:1rem;color:var(--secondary);line-height:1.57;text-wrap:pretty}
-.intro p+p{margin-top:10px;color:var(--text);font-weight:490;text-wrap:balance}
-.intro p+p span{display:inline-block;max-width:100%}
+.intro p+p{margin-top:8px}
+.question{grid-column:1/-1;border-top:1px solid var(--line);padding-top:16px;font-size:clamp(1.12rem,1.48vw,1.32rem);line-height:1.42;letter-spacing:-.025em;font-weight:540;text-wrap:balance}
+.question span{display:inline-block}
+.question span:last-child{color:var(--mint)}
 .hero strong{color:var(--text);font-weight:560}
 .help,.stat{cursor:help}
 .hero .help,.solo .help,.barLabel .help{text-decoration:underline dotted var(--dim);text-underline-offset:4px}
@@ -73,8 +75,14 @@ h2{font-size:1.25rem;font-weight:610}
 .lab,.panels,#fork{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .lab{background:var(--settings);border:1px solid color-mix(in srgb,var(--ice) 27%,var(--line));border-radius:var(--edge);margin-bottom:18px;padding:17px var(--pad) 20px;gap:15px calc(2 * var(--pad))}
 #fork{grid-column:1/-1;gap:inherit}
-.field{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:.95rem;font-weight:580;margin-bottom:8px}
 .field span{font-size:.875rem;color:var(--secondary);font-weight:460}
+.field{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:.95rem;font-weight:580;margin-bottom:8px}
+.choices.options button{padding:10px 4px}
+.options span{display:block}
+.jump{display:none}
+.options small{display:block;color:var(--secondary);font-size:.875rem;font-weight:430;margin-top:3px}
+.options [aria-pressed=true] small{color:inherit}
+.options [aria-disabled=true] small{color:var(--dim)}
 .choices,#levels{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .choices button,.pick{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:6px;border-radius:9px;font-size:.94rem;font-weight:540;line-height:1.25;text-wrap:balance;color:var(--text);background:var(--control);border:1px solid var(--border);box-shadow:inset 0 1px #ffffff0a,0 2px 3px #0113210d}
 .choices button:before,.pick:before{content:'';flex:none;width:13px;height:13px;border:1.5px solid var(--dim);border-radius:50%;box-sizing:border-box}
@@ -136,6 +144,7 @@ canvas{display:block;width:100%;height:100%}
 .pick[aria-pressed=true],.pick[aria-pressed=true]:hover{border-color:var(--tone);box-shadow:inset 0 0 0 1px var(--tone);background:color-mix(in srgb,var(--tone) 10%,var(--panel))}
 .pick[aria-pressed=true]:before{color:var(--tone)}
 .pick strong{color:var(--tone);font-size:1.25rem;font-weight:580;line-height:1.15}
+.pick .meaning{font-size:.875rem;color:var(--secondary);font-weight:480}
 .pick .pair{display:flex;align-items:center;gap:.45rem;line-height:1.1;font-weight:560;font-size:1.38rem}
 .pair span,.compareLabel>span:last-child span{font-weight:430;color:var(--dim);font-size:1rem}
 #comparison{display:grid;gap:14px}
@@ -206,22 +215,27 @@ summary:hover,summary::marker{color:var(--ice)}
 }
 @media(max-width:1080px){
  .wrap{width:94%}
- .panels,.hero{grid-template-columns:1fr}
- .hero{gap:14px;padding:23px 0}
- .meta{margin-top:7px}
- .hero p{max-width:86ch}
+ .panels{grid-template-columns:1fr}
+ .jump{display:flex;align-items:center;justify-content:center;gap:8px;grid-column:1/-1;font-weight:520;font-size:.9375rem;min-height:32px;margin:-2px 0 -4px}
  .thresholds{border:0;border-top:1px solid var(--line)}
  .visual{grid-template-columns:1.1fr 1fr;gap:6%;padding-inline:3%}
  .legend button{font-size:.96rem;padding:8px;min-height:44px}
  .choices button{min-height:54px}
+ .options button{flex-direction:column;gap:4px}
  .stat .row{font-size:.9rem}
  .stat{padding-inline:14px}
  .lab,#fork{gap:14px 24px}
  .dutyGrid{gap:18px}
 }
 @media(max-width:900px){
+ .hero{padding:23px 0 18px;gap:15px}
+ .hero{grid-template-columns:1fr}
+ .meta{margin-top:7px}
+ .intro{max-width:72ch}
+ .question{padding-top:14px}
  .lab,#fork,.dutyGrid,.soloIntro,.soloDetails{grid-template-columns:1fr}
  .choices button{min-height:44px;font-size:.96rem}
+ .options button{flex-direction:row;gap:6px}
  .soloIntro{gap:16px}
  .solo dl div:first-child{border:0;padding:0}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}
@@ -239,7 +253,7 @@ summary:hover,summary::marker{color:var(--ice)}
  .actions{gap:6px}
  .btn{font-size:.875rem;padding:0 9px;min-height:37px}
  #theme{width:37px}
- .hero{padding:20px 2px}
+ .hero{padding:20px 2px 14px}
  h1{font-size:clamp(1.75rem,7.9vw,2.4rem)}
  .meta{font-size:.86rem;gap:9px}
  .meta a{padding-left:9px}
@@ -270,11 +284,17 @@ summary:hover,summary::marker{color:var(--ice)}
  .duties{margin:1.5rem 0}
  .solo summary{font-size:.94rem}
 }
+@media(max-width:540px){
+ .question{font-size:1.06rem}
+ .options:not(.caps){grid-auto-flow:row}
+ .choices.options [data-case]{padding:7px 12px;min-height:42px;gap:10px}
+ .options [data-case] span{display:flex;flex:1;align-items:center;justify-content:space-between;text-align:left;gap:5px}
+ .options [data-case] small{margin:0;text-align:right}
+ .options.caps button{flex-direction:column;justify-content:flex-start;gap:5px;padding-block:7px}
+ .options.caps small{max-width:15ch}
+}
 @media(max-width:490px){
  .choices button{padding:6px 3px;min-height:48px}
- .choices [data-case]{flex-direction:column;gap:4px;line-height:1.18}
- .choices [data-case] span{max-width:9ch;min-height:2.36em;display:grid;align-items:center}
- .choices [data-case]:before{width:12px;height:12px}
  .choices [data-batch]{gap:3px;font-size:.855rem}
  .choices.dates:has([data-batch]){grid-template-columns:1fr 1.4fr 1fr}
  .pick strong{font-size:1.13rem}
@@ -287,7 +307,7 @@ summary:hover,summary::marker{color:var(--ice)}
  .stat{padding-inline:11px}
  .barLabel{font-size:.86rem}
  .choices button{font-size:.875rem}
- .choices [data-case] span{max-width:8.5ch}
+ .options small,.pick .meaning{font-size:.8125rem}
  .pick .pair{font-size:1.2rem}
  .solo dt{font-size:.875rem}
  .meta{font-size:.81rem}
@@ -323,23 +343,24 @@ pq-orbit
 <div class="meta"><button type="button" class="help" id="snapshotHelp"><time id="stamp"></time></button><a href="https://github.com/ethereum/EIPs/blob/__EIP_REVISION__/EIPS/eip-8558.md">Draft EIP-8558 ↗</a></div>
 </div>
 <div class="intro">
-<p>The <a href="https://github.com/ethereum/lean-xmss">post-quantum signatures</a> proposed for Ethereum are about 20× the size of today's BLS signatures and can't easily be combined into one. To let Ethereum switch before reliable signature aggregation is ready, <strong>pq-orbit</strong> proposes capping how many validators vote each epoch. The highest-balance eligible validators form the <strong><button type="button" class="help" data-help="Core validators vote every epoch. Other validators vote only when randomly selected for the orbit.">core</button></strong>, and only their votes count toward the chain head and finality.</p>
-<p>How much stake would they represent, <span>and how many entities</span> <span>would it take</span> <span>to cross consensus-critical thresholds?</span></p>
+<p>The <a href="https://github.com/ethereum/lean-xmss">post-quantum signatures</a> proposed for Ethereum are about <strong>20×</strong> the size of today's BLS signatures and can't easily be combined into one.</p>
+<p>To let Ethereum switch before reliable signature aggregation is ready, <strong>pq-orbit</strong> proposes capping how many validators vote each epoch. The highest-balance eligible validators form the <strong><button type="button" class="help" data-help="Core validators vote every epoch. Other validators vote only when randomly selected for the orbit.">core</button></strong>, and only their votes count toward the chain head and finality.</p>
 </div>
+<h2 class="question">How much stake would the core represent, and <span>how many entities</span> would it take to cross <span>consensus-critical thresholds?</span></h2>
 </section>
 <section class="lab" id="cases" aria-label="Consolidation scenarios">
 <div>
-<div class="field">Consolidation pace</div>
-<div class="choices" role="group" aria-label="Consolidation case">
-<button data-case="snapshot" aria-pressed="true" data-help="Use the balances in the snapshot with no further consolidations."><span>Snapshot balances</span></button>
-<button data-case="base" aria-pressed="false"><span>Base case</span></button>
-<button data-case="optimistic" aria-pressed="false"><span>Optimistic case</span></button>
+<div class="field"><button type="button" class="help" data-help="Consolidation combines several validator balances into one. Larger balances can change which validators enter the core and how much voting power they have.">Choose a consolidation pace</button></div>
+<div class="choices options" role="group" aria-label="Consolidation pace">
+<button data-case="snapshot" aria-pressed="true" data-help="Use the balances in the snapshot with no further consolidations."><span>Snapshot<small>Fixed balances</small></span></button>
+<button data-case="base" aria-pressed="false"><span>Base case<small>Recent pace</small></span></button>
+<button data-case="optimistic" aria-pressed="false"><span>Optimistic case<small>Maximum pace</small></span></button>
 </div></div>
 <div>
-<div class="field">Cap per validator <span id="capStatus"></span></div>
-<div class="choices caps" role="group" aria-label="Maximum effective balance">
-<button data-cap="2048" aria-pressed="true" data-help="Today, up to 2,048 ETH per validator can count toward a vote. Across 6,144 core validators, that adds up to 12.58M ETH.">2,048 ETH</button>
-<button data-cap="8192" aria-pressed="false" aria-disabled="true">8,192 ETH</button>
+<div class="field"><button type="button" class="help" data-help="This cap limits how much ETH counts toward one validator's vote. A higher cap lets more stake fit into the same 6,144 seats.">Set the cap per validator</button></div>
+<div class="choices caps options" role="group" aria-label="Maximum effective balance">
+<button data-cap="2048" aria-pressed="true" data-help="Today, up to 2,048 ETH per validator can count toward a vote. Across 6,144 core validators, that adds up to 12.58M ETH."><span>2,048 ETH<small>Current cap</small></span></button>
+<button data-cap="8192" aria-pressed="false" aria-disabled="true"><span>8,192 ETH<small id="capStatus"></small></span></button>
 </div></div>
 <div id="fork" hidden>
 <div>
@@ -361,6 +382,7 @@ pq-orbit
 <div class="milestones"><span>Heze <b id="hezeDate"></b></span><span aria-hidden="true">→</span><span>Izar <b id="izarDate"></b></span></div></div>
 <div class="flows" id="volumes" hidden><button id="flows" class="help" aria-label="ETH consolidated before and at Izar"></button></div>
 <div id="scenarioText" aria-live="polite"></div>
+<a class="jump" href="#thresholds">Compare with mainnet today <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18m-7-7 7 7 7-7"/></svg></a>
 </section>
 
 <div class="panel stage">
@@ -371,8 +393,8 @@ pq-orbit
 <div class="visual"><div class="ring"><canvas id="ring" width="1000" height="1000" role="img" aria-label="Core ETH by allocator with markers at one third, one half and two thirds"></canvas><div class="hub" id="hub"></div><span class="origin">0% ↻</span><div id="markers"></div></div>
 <div class="legend" id="legend"></div></div>
 </section>
-<section class="thresholds">
-<div class="head"><h2><button class="help" id="thresholdHelp">Voting thresholds</button></h2></div>
+<section class="thresholds" id="thresholds" tabindex="-1">
+<div class="head"><h2><button class="help" id="thresholdHelp">Choose a voting threshold</button></h2></div>
 <div><div class="compareLabel"><span>Allocators<span class="wideOnly"> needed</span></span> <span><strong>Mainnet today</strong> <span>→</span> <b>pq-orbit</b></span></div>
 <div id="levels" role="group" aria-label="Compare voting thresholds"></div></div>
 <div id="comparison"></div>
@@ -409,7 +431,7 @@ pq-orbit
 <div class="soloDetails">
 <div><h3>Staying online</h3><p>Keep your validator online. You can be chosen to propose a block in any epoch. Your chances depend on your effective balance.</p></div>
 <div><h3>When selected</h3><p>Vote on the latest block and on checkpoints. You may also help check whether a block's payload arrived on time. The wait between votes can vary.</p></div>
-<div><h3>Rewards and penalties</h3><p>Each orbit vote earns more and each missed vote costs more. Over time, expected attestation rewards per ETH stay similar to today's, with bigger swings.</p><p>If finality stalls, offline validators outside the core only incur additional inactivity penalties when selected for the orbit. These penalties aren't multiplied, so they lose less ETH than offline core validators. This assumes they haven't been slashed.</p></div>
+<div><h3>Rewards and penalties</h3><p>Each orbit vote earns more and each missed vote costs more. Over time, expected attestation rewards per ETH stay similar to today's, with bigger swings.</p></div>
 </div>
 </details>
 </section>
@@ -439,6 +461,9 @@ pq-orbit
 <details name="methodology"><summary>Whose votes count?</summary>
 <p>Allocators are ranked by their share of total active stake on mainnet today and by their share of core stake under pq-orbit. Mainnet shares come from the snapshot. Core shares are averages across possible draws. Both totals include unattributed stake. The comparison uses unrounded shares. Labels reveal little about where validators run or who holds the keys.</p>
 <p>Finality uses the current core. To choose the latest block, Ethereum looks at who was in the core at the last justified checkpoint. A validator that left the core since then can still have its latest orbit vote count.</p></details>
+<details name="methodology"><summary>How do penalties change if finality stalls?</summary>
+<p>If your validator is offline and outside the core, you only face an extra inactivity penalty in epochs when you're selected for the orbit. This assumes your validator hasn't been slashed.</p>
+<p>The multiplier for missed orbit votes doesn't apply to inactivity penalties. Over the same outage, you generally lose less ETH than an offline core validator with the same balance.</p></details>
 <details name="methodology"><summary>Data &amp; sources</summary><p id="provenance"></p>
 <p><a href="https://eips.ethereum.org/EIPS/eip-8061">EIP-8061 consolidation limits ↗</a> · <a href="https://ethereum.org/roadmap/glamsterdam/">Glamsterdam target date ↗</a></p><p id="quoteSource" hidden><a id="quoteLink">Coinbase ETH/USD ↗</a></p>
 <p><a href="https://pintail.xyz/staking/treemap/data/dataset/README.md">Stakalytics data dictionary ↗</a> · <a href="https://eips.ethereum.org/EIPS/eip-8561">Draft EIP-8561 ↗</a> · <a href="https://github.com/ethereum/EIPs/blob/__EIP_REVISION__/EIPS/eip-8558.md">Draft EIP-8558 ↗</a> · <a href="https://github.com/ethereum/pm/blob/5aafd2eaa8931f26f14743bfee770b25185cc229/.github/ACDbot/artifacts/pqcl/2026-12-15_010/transcript_corrected.vtt#L3133-L3213">PQ-CL discussion ↗</a></p></details>
@@ -685,7 +710,7 @@ function renderLevels(){
  $('levels').innerHTML=levels.map((l,k)=>{
   const a=baseline[k].count,b=results[k].count;
   const label=l.name+' '+l.label+'. Mainnet today '+(a||'unreached')+', pq-orbit '+(b||'unreached')+'.';
-  return '<button class="pick" style="--tone:'+l.tone+'" aria-label="'+label+'" aria-controls="comparison" aria-pressed="'+(i===k)+'"><strong>'+l.label+'</strong>'+
+  return '<button class="pick" style="--tone:'+l.tone+'" aria-label="'+label+'" aria-controls="comparison" aria-pressed="'+(i===k)+'"><strong>'+l.label+'</strong><span class="meaning">'+l.name+'</span>'+
    '<span class="pair">'+(a||'–')+'<span>→</span><b>'+(b||'–')+'</b></span></button>';
  }).join('');
  $('comparison').style.setProperty('--cut',100*level.num/level.den+'%');
@@ -801,7 +826,7 @@ function render(){
  $('volumes').hidden=!high;
  $('timeline').hidden=observed;
  const target=horizon?dateText({time:horizon+'T00:00:00Z'}):'';
- $('capStatus').textContent=cap===2048?'Current':'Hypothetical';
+ $('capStatus').textContent=observed?'Base or optimistic only':'Hypothetical cap';
  const {base,optimistic}=current.rates,win=current.window;
  const basePace='about '+fmt(win.sources/win.days)+' consolidations a day';
  const heze=shortDay(win.heze);
