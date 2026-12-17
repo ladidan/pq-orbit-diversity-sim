@@ -81,6 +81,7 @@ h2{font-size:1.25rem;font-weight:610}
 .options span{display:block}
 .jump{display:none}
 .options small{display:block;color:var(--secondary);font-size:.875rem;font-weight:430;margin-top:3px}
+.options [data-case] small{max-width:18ch;margin-inline:auto}
 .options [aria-pressed=true] small{color:inherit}
 .options [aria-disabled=true] small{color:var(--dim)}
 .choices,#levels{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
@@ -206,6 +207,9 @@ summary:hover,summary::marker{color:var(--ice)}
  .barTrack button{animation:appear .24s ease-out backwards;animation-delay:calc(var(--n)*18ms)}
  @keyframes appear{from{transform:translateY(3px);opacity:.2}}
 }
+@media(min-width:901px) and (max-width:1210px){
+ .lab{grid-template-columns:3fr 2fr}
+}
 @media(max-width:1210px){
  .visual{gap:2%;grid-template-columns:1.25fr 1fr}
  .legend button{padding-inline:3px;font-size:.9rem}
@@ -284,14 +288,19 @@ summary:hover,summary::marker{color:var(--ice)}
  .duties{margin:1.5rem 0}
  .solo summary{font-size:.94rem}
 }
-@media(max-width:540px){
- .question{font-size:1.06rem}
+@media(max-width:620px){
  .options:not(.caps){grid-auto-flow:row}
  .choices.options [data-case]{padding:7px 12px;min-height:42px;gap:10px}
  .options [data-case] span{display:flex;flex:1;align-items:center;justify-content:space-between;text-align:left;gap:5px}
- .options [data-case] small{margin:0;text-align:right}
+ .options [data-case] small{margin:0;text-align:right;max-width:55%}
  .options.caps button{flex-direction:column;justify-content:flex-start;gap:5px;padding-block:7px}
  .options.caps small{max-width:15ch}
+}
+@media(max-width:540px){
+ .question{font-size:1.06rem}
+}
+@media(max-width:420px){
+ .options [data-case] small{max-width:15ch}
 }
 @media(max-width:490px){
  .choices button{padding:6px 3px;min-height:48px}
@@ -344,7 +353,7 @@ pq-orbit
 </div>
 <div class="intro">
 <p>The <a href="https://github.com/ethereum/lean-xmss">post-quantum signatures</a> proposed for Ethereum are about <strong>20×</strong> the size of today's BLS signatures and can't easily be combined into one.</p>
-<p>To let Ethereum switch before reliable signature aggregation is ready, <strong>pq-orbit</strong> proposes capping how many validators vote each epoch. The highest-balance eligible validators form the <strong><button type="button" class="help" data-help="Core validators vote every epoch. Other validators vote only when randomly selected for the orbit.">core</button></strong>, and only their votes count toward the chain head and finality.</p>
+<p>To let Ethereum migrate to PQ signatures before reliable signature aggregation is ready, <strong>pq-orbit</strong> proposes capping how many validators vote each epoch. The highest-balance eligible validators form the <strong><button type="button" class="help" data-help="Core validators vote every epoch. Other validators vote only when randomly selected for the orbit.">core</button></strong>, and only their votes count toward the chain head and finality.</p>
 </div>
 <h2 class="question">How much stake would the core represent, and <span>how many entities</span> would it take to cross <span>consensus-critical thresholds?</span></h2>
 </section>
@@ -352,9 +361,9 @@ pq-orbit
 <div>
 <div class="field"><button type="button" class="help" data-help="Consolidation combines several validator balances into one. Larger balances can change which validators enter the core and how much voting power they have.">Choose a consolidation pace</button></div>
 <div class="choices options" role="group" aria-label="Consolidation pace">
-<button data-case="snapshot" aria-pressed="true" data-help="Use the balances in the snapshot with no further consolidations."><span>Snapshot<small>Fixed balances</small></span></button>
-<button data-case="base" aria-pressed="false"><span>Base case<small>Recent pace</small></span></button>
-<button data-case="optimistic" aria-pressed="false"><span>Optimistic case<small>Maximum pace</small></span></button>
+<button data-case="snapshot" aria-pressed="true"><span>Current balances<small>No further consolidations</small></span></button>
+<button data-case="base" aria-pressed="false"><span>Base case<small>Recent consolidation pace</small></span></button>
+<button data-case="optimistic" aria-pressed="false"><span>Optimistic case<small>Maximum consolidation pace</small></span></button>
 </div></div>
 <div>
 <div class="field"><button type="button" class="help" data-help="This cap limits how much ETH counts toward one validator's vote. A higher cap lets more stake fit into the same 6,144 seats.">Set the cap per validator</button></div>
@@ -656,7 +665,7 @@ function legend(){
    const snapshot=current.models.snapshot;
    const prior=snapshot.allocator.filter(r=>ids.has(r.id)).reduce((n,r)=>n+r.seats,0)/snapshot.tied;
    const count=seatCount(prior);
-   lines.push('With snapshot balances: '+count+(count==='1'||count==='<1'?' seat':' seats'));
+   lines.push('With current balances · '+count+(count==='1'||count==='<1'?' seat':' seats'));
   }
   if(inferred)lines.push(pct(inferred/amount,1)+' of this stake is estimated.');
   b.dataset.helpTitle=g.name;
@@ -821,7 +830,7 @@ function render(){
  const high=cap===8192;
  const highButton=document.querySelector('[data-cap="8192"]');
  highButton.setAttribute('aria-disabled',String(observed));
- highButton.dataset.help=observed?'The snapshot uses the current cap. Choose a projection to try 8,192 ETH.':'Try raising the cap at Heze or Izar. Four compatible 2,048 ETH validators could become one 8,192 ETH validator.';
+ highButton.dataset.help=observed?'The current cap is 2,048 ETH. Choose the base or optimistic case to try 8,192 ETH.':'Try raising the cap at Heze or Izar. Four compatible 2,048 ETH validators could become one 8,192 ETH validator.';
  $('fork').hidden=!high;
  $('volumes').hidden=!high;
  $('timeline').hidden=observed;
@@ -856,13 +865,14 @@ function render(){
    ' At Izar, '+fmt(model.batch.sources)+' validators consolidate '+volume(model.batch.eth)+' ETH. Both totals can include the same ETH.':
    ' This scenario assumes no mass consolidations at Izar.');
  }
+ document.querySelector('[data-case="snapshot"]').dataset.help='What would the core look like using validator balances from '+dateText(current)+', with no further consolidations?';
  document.querySelector('[data-case="base"]').dataset.help='What if consolidations continue at the observed pace of '+basePace+'?';
  document.querySelector('[data-case="optimistic"]').dataset.help='The optimistic case uses the full consolidation limit of '+allowance+'. These limits assume EIP-8061.';
  const limit=6144*cap,room=limit-model.eth;
  const sameVolume=!observed&&!high&&current.models['2048-base-'+horizon].moved===current.models['2048-optimistic-'+horizon].moved;
  const explanation=sameVolume?'Both scenarios consolidate the same amount of ETH under this cap.':room===0?'All 6,144 seats are at the cap. Further consolidations can still change who gets a seat.':
   room/limit<.01?'Only '+volume(room)+' ETH of room remains across all 6,144 seats.':
-  'The core gains '+volume(model.eth-current.models.snapshot.eth)+' ETH compared with the snapshot.';
+  'The core gains '+volume(model.eth-current.models.snapshot.eth)+' ETH compared with current balances.';
  $('scenarioText').hidden=observed;
  if(high){
   const full=model.after.fullSources+model.batch.fullSources;
@@ -877,7 +887,7 @@ function render(){
  const interval=Math.max(1,(model.validators-6144)/2048);
  $('chance').textContent=pct(1/interval,3);
  $('cadence').textContent=(interval*384/3600).toFixed(1)+' hours';
- $('odds').textContent='You can still stake with 32\u00a0ETH. That\'s below the '+fmt(model.cutoff)+'\u00a0ETH core cutoff in this '+(observed?'snapshot':'scenario')+', so you\'d vote only when selected for the orbit.';
+ $('odds').textContent='You can still stake with 32\u00a0ETH. That\'s below the '+fmt(model.cutoff)+'\u00a0ETH core cutoff in this scenario, so you\'d vote only when selected for the orbit.';
  const tie=fmt(model.drawn)+' of '+fmt(model.tied)+' validators at '+fmt(model.cutoff)+' ETH get a seat. A random draw breaks ties.';
  const estimate=quote?compactUsd(model.cutoff*quote.price)+' USD':'';
  const usd=estimate?'<span class="usd">≈ '+estimate+'</span>':'';
