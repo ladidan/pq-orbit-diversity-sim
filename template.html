@@ -81,7 +81,6 @@ h2{font-size:1.25rem;font-weight:610}
 .options span{display:block}
 .jump{display:none}
 .options small{display:block;color:var(--secondary);font-size:.875rem;font-weight:430;margin-top:3px}
-.options [data-case] small{max-width:18ch;margin-inline:auto}
 .options [aria-pressed=true] small{color:inherit}
 .options [aria-disabled=true] small{color:var(--dim)}
 .choices,#levels{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
@@ -299,9 +298,6 @@ summary:hover,summary::marker{color:var(--ice)}
 @media(max-width:540px){
  .question{font-size:1.06rem}
 }
-@media(max-width:420px){
- .options [data-case] small{max-width:15ch}
-}
 @media(max-width:490px){
  .choices button{padding:6px 3px;min-height:48px}
  .choices [data-batch]{gap:3px;font-size:.855rem}
@@ -361,9 +357,9 @@ pq-orbit
 <div>
 <div class="field"><button type="button" class="help" data-help="Consolidation combines several validator balances into one. Larger balances can change which validators enter the core and how much voting power they have.">Choose a consolidation pace</button></div>
 <div class="choices options" role="group" aria-label="Consolidation pace">
-<button data-case="snapshot" aria-pressed="true"><span>Current balances<small>No further consolidations</small></span></button>
-<button data-case="base" aria-pressed="false"><span>Base case<small>Recent consolidation pace</small></span></button>
-<button data-case="optimistic" aria-pressed="false"><span>Optimistic case<small>Maximum consolidation pace</small></span></button>
+<button data-case="snapshot" aria-pressed="true"><span>Current balances<small>0 per day</small></span></button>
+<button data-case="base" aria-pressed="false"><span>Base case<small>Recent pace</small></span></button>
+<button data-case="optimistic" aria-pressed="false"><span>Optimistic case<small>Maximum pace</small></span></button>
 </div></div>
 <div>
 <div class="field"><button type="button" class="help" data-help="This cap limits how much ETH counts toward one validator's vote. A higher cap lets more stake fit into the same 6,144 seats.">Set the cap per validator</button></div>
