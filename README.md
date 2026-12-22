@@ -2,9 +2,11 @@
 
 [Open the dashboard](https://ladidan.github.io/pq-orbit-diversity-sim/)
 
-How much of Ethereum's stake would the 6,144 validators in the proposed pq-orbit core represent? How many allocators would it take to exceed one third or one half of the vote, or reach two thirds?
+How much of Ethereum's stake would the 7,168 validators in the proposed pq-orbit core represent? How many allocators would it take to exceed one third or one half of the vote, or reach two thirds?
 
-The simulator compares **mainnet today** with the initial core under [draft EIP-8558](https://github.com/ethereum/EIPs/blob/92808c5065daa5690cd46c1e6973bd30e8ae6be2/EIPS/eip-8558.md). It ranks allocators by active stake on mainnet and by core stake in each scenario. Both totals include unattributed ETH. An allocator can use several independent operators, so a shared label doesn't establish voting control.
+The simulator compares **mainnet today** with the initial core under [draft EIP-8558](https://github.com/ethereum/EIPs/blob/92808c5065daa5690cd46c1e6973bd30e8ae6be2/EIPS/eip-8558.md). It uses the [proposed Izar seat counts](https://github.com/ethereum/consensus-specs/blob/c18afd733f504007c494e590df78fe1962aa97b1/configs/mainnet.yaml#L159-L162) of 7,168 core and 1,024 orbit validators per epoch.
+
+It ranks allocators by active stake on mainnet and by core stake in each scenario. Both totals include unattributed ETH. An allocator can use several independent operators, so a shared label doesn't establish voting control.
 
 ## Scenarios
 

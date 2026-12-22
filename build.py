@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parent
 HISTORY = ROOT / "history"
 SOURCE = "https://pintail.xyz/staking/treemap/data/dataset/"
 EIP_REVISION = "92808c5065daa5690cd46c1e6973bd30e8ae6be2"
-SEATS = 6144
+SEATS = 7168
+ORBIT_SEATS = 1024
 CAPS = (2048, 8192)
 STARTS = ("heze", "izar")
 BATCHES = (0, 50, 100)
@@ -359,7 +360,7 @@ def aggregate(rows, names, expected, as_of):
         cumulative += weight
         if cumulative * 3 >= active * 2:
             break
-    return dict(validators=expected, active=active, models=models, mainnet=mainnet,
+    return dict(validators=expected, active=active, coreSize=SEATS, models=models, mainnet=mainnet,
                 horizons=horizons, rates=cases, window=window)
 
 
@@ -427,13 +428,16 @@ def build(snapshot=None):
     horizons = [h for h in day["horizons"] if h > day["date"]]
     routes = ["2048"] + [f"8192-{start}-{pct}" for start in STARTS for pct in BATCHES]
     keys = ["snapshot"] + [f"{route}-{case}-{h}" for h in horizons for route in routes for case in CASES]
-    public = {**day, "horizons": horizons, "models": {
+    require(day.get("coreSize") == SEATS, "Core size changed. Rebuild from a public release first")
+    public = {**day, "orbitSize": ORBIT_SEATS, "horizons": horizons, "models": {
         key: {k: v for k, v in day["models"][key].items() if k != "operator"} for key in keys}}
     for model in public["models"].values():
         model["drawOdds"] = close_draws(model)
     payload = json.dumps(public, separators=(",", ":")).replace("<", r"\u003c")
     html = (ROOT / "template.html").read_text()
     html = html.replace("__EIP_REVISION__", EIP_REVISION)
+    html = html.replace("__CORE_SEATS__", f"{SEATS:,}").replace("__ORBIT_SEATS__", f"{ORBIT_SEATS:,}")
+    html = html.replace("__CORE_CAP__", f"{SEATS * CAPS[0] / 1e6:.2f}M")
     font = base64.b64encode((ROOT / "inter.woff2").read_bytes()).decode()
     license_text = (ROOT / "INTER-LICENSE.txt").read_text()
     html = html.replace("__FONT__", font).replace("__LICENSE__", license_text)

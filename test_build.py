@@ -202,28 +202,28 @@ class CoreTest(unittest.TestCase):
         self.assertAlmostEqual(build.draw_probability(4, 2, 2, 1), 5/6)
         self.assertEqual(build.draw_probability(4, 2, 3, 1), 1)
         self.assertEqual(build.draw_probability(4, 2, 3, 3), 0)
-        model = dict(tied=9000, drawn=6144, allocator=[
-            dict(id=str(i), seats=n*6144) for i, n in enumerate((3000, 1500, 1500, 1500, 1500))])
+        model = dict(tied=9000, drawn=build.SEATS, allocator=[
+            dict(id=str(i), seats=n*build.SEATS) for i, n in enumerate((3000, 1500, 1500, 1500, 1500))])
         odds = build.close_draws(model)
         self.assertEqual([odds[k]["required"] for k in ("third", "half", "twoThirds")],
-                         [2049, 3073, 4096])
-        self.assertEqual(build.close_draws(dict(model, drawn=6143)), {})
-        self.assertEqual(build.close_draws(dict(model, tied=6144)), {})
+                         [2390, 3585, 4779])
+        self.assertEqual(build.close_draws(dict(model, drawn=build.SEATS-1)), {})
+        self.assertEqual(build.close_draws(dict(model, tied=build.SEATS)), {})
 
     def test_single_fork_timeline(self):
-        day = json.loads((build.HISTORY / "2026-12-14.json").read_text())
+        day = json.loads((build.HISTORY / "2026-12-21.json").read_text())
         models = day["models"]
         self.assertEqual(day["window"]["heze"], "2027-05-01")
         self.assertEqual(day["horizons"], ["2027-09-01"])
         self.assertEqual(len(models), 15)
         low = models["2048-base-2027-09-01"]
-        self.assertEqual(low, models["2048-optimistic-2027-09-01"])
+        self.assertEqual(low["eth"], models["2048-optimistic-2027-09-01"]["eth"])
         self.assertEqual(low["eth"], 2048 * build.SEATS)
         self.assertEqual(low["cutoff"], 2048)
-        odds = build.close_draws(low)["twoThirds"]
-        self.assertEqual((odds["groups"], odds["candidates"], odds["required"]), (3, 6341, 4096))
-        self.assertAlmostEqual(odds["chance"], 0.3747805664214, places=9)
-        self.assertEqual(models["8192-heze-0-optimistic-2027-09-01"]["eth"], 29_829_066)
+        odds = build.close_draws(low)["half"]
+        self.assertEqual((odds["groups"], odds["candidates"], odds["required"]), (2, 5046, 3585))
+        self.assertAlmostEqual(odds["chance"], 0.9297705667896, places=9)
+        self.assertEqual(models["8192-heze-0-optimistic-2027-09-01"]["eth"], 31_944_283)
         weights = [r["weight"] for r in low["allocator"] if r["id"]]
         self.assertLess(sum(weights[:3])*3, low["eth"]*low["tied"]*2)
         self.assertGreaterEqual(sum(weights[:4])*3, low["eth"]*low["tied"]*2)
@@ -248,12 +248,19 @@ class CoreTest(unittest.TestCase):
             for scenario, m in day["models"].items():
                 for role in build.ROLES:
                     groups = m[role]
-                    self.assertEqual(sum(r["seats"] for r in groups), build.SEATS * m["tied"])
+                    self.assertEqual(sum(r["seats"] for r in groups), day.get("coreSize", 6144) * m["tied"])
                     self.assertEqual(sum(r["weight"] for r in groups), m["eth"] * m["tied"])
                     for row in groups:
                         self.assertLessEqual(row["weight"], row["network"] * m["tied"])
                         if scenario == "snapshot":
                             self.assertLessEqual(row["inferred"], row["weight"])
+
+    def test_reject_old_core(self):
+        day = json.loads(max(build.HISTORY.glob("*.json")).read_text())
+        day.pop("coreSize")
+        with patch.object(build, "save") as save, self.assertRaisesRegex(ValueError, "Core size changed"):
+            build.build(day)
+        save.assert_not_called()
 
     def test_offline_page_and_stale_release(self):
         with patch.object(build, "save") as save:
@@ -270,6 +277,10 @@ class CoreTest(unittest.TestCase):
             self.assertNotIn("Export CSV", save.call_args.args[1])
             self.assertIn(f"/blob/{build.EIP_REVISION}/EIPS/eip-8558.md", save.call_args.args[1])
             self.assertNotIn("__EIP_REVISION__", save.call_args.args[1])
+            self.assertEqual((day["coreSize"], day["orbitSize"]), (7168, 1024))
+            self.assertIn("7,168 core validators", save.call_args.args[1])
+            self.assertIn("1,024 validators outside the core", save.call_args.args[1])
+            self.assertIn("14.68M ETH", save.call_args.args[1])
             self.assertEqual(set(day["models"]), expected)
             for key, model in day["models"].items():
                 self.assertNotIn("operator", model)

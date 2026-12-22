@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pq-orbit · Voting power on Ethereum</title>
-<meta name="description" content="How much stake would the 6,144 core validators represent? How many allocators would it take to reach two thirds of the core's voting power?">
+<meta name="description" content="How much stake would the __CORE_SEATS__ core validators represent? How many allocators would it take to reach two thirds of the core's voting power?">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ladidan.github.io/pq-orbit-diversity-sim/">
 <meta property="og:title" content="pq-orbit · Voting power on Ethereum">
-<meta property="og:description" content="How much stake would the 6,144 core validators represent? How many allocators would it take to reach two thirds of the core's voting power?">
+<meta property="og:description" content="How much stake would the __CORE_SEATS__ core validators represent? How many allocators would it take to reach two thirds of the core's voting power?">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="pq-orbit · Voting power on Ethereum">
-<meta name="twitter:description" content="How much stake would the 6,144 core validators represent? How many allocators would it take to reach two thirds of the core's voting power?">
+<meta name="twitter:description" content="How much stake would the __CORE_SEATS__ core validators represent? How many allocators would it take to reach two thirds of the core's voting power?">
 <script>
 let preferredTheme;
 try{preferredTheme=localStorage.getItem('pq-orbit-theme')}catch{}
@@ -363,9 +363,9 @@ pq-orbit
 <button data-case="optimistic" aria-pressed="false"><span>Optimistic case<small>Maximum pace</small></span></button>
 </div></div>
 <div>
-<div class="field"><button type="button" class="help" data-help="This cap limits how much ETH counts toward one validator's vote. A higher cap lets more stake fit into the same 6,144 seats.">Set the cap per validator</button></div>
+<div class="field"><button type="button" class="help" data-help="This cap limits how much ETH counts toward one validator's vote. A higher cap lets more stake fit into the same __CORE_SEATS__ seats.">Set the cap per validator</button></div>
 <div class="choices caps options" role="group" aria-label="Maximum effective balance">
-<button data-cap="2048" aria-pressed="true" data-help="Today, up to 2,048 ETH per validator can count toward a vote. Across 6,144 core validators, that adds up to 12.58M ETH."><span>2,048 ETH<small>Current cap</small></span></button>
+<button data-cap="2048" aria-pressed="true" data-help="Today, up to 2,048 ETH per validator can count toward a vote. Across __CORE_SEATS__ core validators, that adds up to __CORE_CAP__ ETH."><span>2,048 ETH<small>Current cap</small></span></button>
 <button data-cap="8192" aria-pressed="false" aria-disabled="true"><span>8,192 ETH<small id="capStatus"></small></span></button>
 </div></div>
 <div id="fork" hidden>
@@ -413,11 +413,11 @@ pq-orbit
 <div class="dutyGrid">
 <div>
 <h3><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#orbits"/><circle cx="16" cy="16" r="5"/></svg>Core</h3>
-<p>Up to 6,144 validators vote every epoch. Their votes help choose the chain head and determine which checkpoints become final.</p>
+<p>Up to __CORE_SEATS__ validators vote every epoch. Their votes help choose the chain head and determine which checkpoints become final.</p>
 </div>
 <div>
 <h3><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#orbits"/><circle cx="24.5" cy="7.5" r="3.5"/></svg>Orbit</h3>
-<p>The protocol randomly picks up to 2,048 validators outside the core to cast the same votes. These votes help decide whether block builders get paid. An orbit seat alone gives no say over the chain head or finality.</p>
+<p>The protocol randomly picks up to __ORBIT_SEATS__ validators outside the core to cast the same votes. These votes help decide whether block builders get paid. An orbit seat alone gives no say over the chain head or finality.</p>
 </div>
 <div>
 <h3><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#orbits"/><circle cx="28" cy="4" r="3"/></svg>Not selected this epoch</h3>
@@ -449,6 +449,7 @@ pq-orbit
 <article>
 <p id="tie"></p>
 <details name="methodology"><summary>How does a validator get in?</summary>
+<p>The simulation uses the <a href="https://github.com/ethereum/consensus-specs/blob/c18afd733f504007c494e590df78fe1962aa97b1/configs/mainnet.yaml#L159-L162">proposed Izar seat counts</a> of __CORE_SEATS__ core and __ORBIT_SEATS__ orbit validators per epoch.</p>
 <p>pq-orbit ranks eligible validators by effective balance, the ETH that counts toward a vote. The simulation assumes all active validators register and qualify because the data doesn't flag exits or slashings.</p>
 <p>The simulation models which validators would form the core when pq-orbit goes live. If several validators have the same balance at the cutoff, a random draw decides who gets the remaining seats. The dashboard shows their expected shares. Subsequent changes to core membership are not modelled.</p></details>
 <details name="methodology"><summary>How do the projections work?</summary>
@@ -863,10 +864,10 @@ function render(){
  document.querySelector('[data-case="snapshot"]').dataset.help='What would the core look like using validator balances from '+dateText(current)+', with no further consolidations?';
  document.querySelector('[data-case="base"]').dataset.help='What if consolidations continue at the observed pace of '+basePace+'?';
  document.querySelector('[data-case="optimistic"]').dataset.help='The optimistic case uses the full consolidation limit of '+allowance+'. These limits assume EIP-8061.';
- const limit=6144*cap,room=limit-model.eth;
+ const limit=current.coreSize*cap,room=limit-model.eth;
  const sameVolume=!observed&&!high&&current.models['2048-base-'+horizon].moved===current.models['2048-optimistic-'+horizon].moved;
- const explanation=sameVolume?'Both scenarios consolidate the same amount of ETH under this cap.':room===0?'All 6,144 seats are at the cap. Further consolidations can still change who gets a seat.':
-  room/limit<.01?'Only '+volume(room)+' ETH of room remains across all 6,144 seats.':
+ const explanation=sameVolume?'Both scenarios consolidate the same amount of ETH under this cap.':room===0?'All __CORE_SEATS__ seats are at the cap. Further consolidations can still change who gets a seat.':
+  room/limit<.01?'Only '+volume(room)+' ETH of room remains across all __CORE_SEATS__ seats.':
   'The core gains '+volume(model.eth-current.models.snapshot.eth)+' ETH compared with current balances.';
  $('scenarioText').hidden=observed;
  if(high){
@@ -879,7 +880,7 @@ function render(){
  }
  document.querySelectorAll('[data-cap]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.cap===cap)));
  document.querySelectorAll('[data-case]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.case===scenario)));
- const chance=2048/Math.max(2048,model.validators-6144);
+ const chance=current.orbitSize/Math.max(current.orbitSize,model.validators-current.coreSize);
  const hours=epochs=>{
   const value=Number((epochs*384/3600).toFixed(1));
   return value+(value===1?' hour':' hours');
@@ -899,13 +900,13 @@ function render(){
  const cutoffHelp=fmt(model.drawn)+' of '+fmt(model.tied)+' validators at this balance get a seat.'+(estimate?' About '+estimate+' at snapshot prices.':'');
  const stats=[
   ['pie','Active stake in core',pct(model.eth/current.active),'','The core holds '+volume(model.eth)+' of the '+volume(current.active)+' ETH staked in total. The voting thresholds use only the ETH in the core.'],
-  ['layers','Core seats','6,144','','Each seat goes to one validator. At '+fmt(cap)+' ETH per validator, the core can hold up to '+volume(limit)+' ETH. Votes carry more weight when backed by more ETH.'],
+  ['layers','Core seats','__CORE_SEATS__','','Each seat goes to one validator. At '+fmt(cap)+' ETH per validator, the core can hold up to '+volume(limit)+' ETH. Votes carry more weight when backed by more ETH.'],
   ['cut','Smallest core balance',fmt(model.cutoff),'ETH',cutoffHelp,usd],
   ['people','Allocators in the core',named.length,'','Only allocators identified in the data are counted. They represent '+pct(1-(missing?.weight||0)/divisor(model),1)+' of core ETH. Unattributed ETH still counts toward every threshold.']
  ];
  $('stats').innerHTML=stats.map(([icon,label,value,unit,help,extra=''])=>'<button class="stat" data-help="'+safe(help)+'"><span class="row"><svg><use href="#'+icon+'"/></svg><span>'+label+'</span></span><span class="value">'+value+'<span class="unit">'+unit+'</span>'+extra+'</span></button>').join('');
  renderLevels();legend();
- $('tie').textContent='The 6,144 largest eligible validators get in. '+tie;
+ $('tie').textContent='The __CORE_SEATS__ largest eligible validators get in. '+tie;
  $('caseMethod').textContent='The base case uses a '+win.days+'-day average of '+basePace+', based on '+fmt(win.sources)+' completed or pending requests through '+dateText({time:win.end})+'. Assuming '+win.sourceETH+' ETH per source validator, the model applies a daily limit of '+fmt(base)+' ETH.';
  $('churnMethod').textContent='The optimistic case uses the full consolidation limit of '+allowance+'. The model assumes EIP-8061 takes effect at Glamsterdam and holds active stake fixed. Unused capacity doesn\'t carry over when the balance cap rises.';
  $('source').textContent='Epoch '+fmt(current.epoch)+' · '+dateText(current)+' · '+current.time.slice(11,16)+' UTC';
