@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - name: Check EIP-8558, fetch public data and test the dashboard
         run: |
-          python3 -I build.py --check-spec --max-age-days 4
+          python3 -I build.py --check-spec --max-age-days 7
           python3 -m unittest -v
       - name: Stage the single page
         run: |

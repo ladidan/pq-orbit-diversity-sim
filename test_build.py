@@ -5,7 +5,7 @@ import re
 import tempfile
 import unittest
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -44,6 +44,28 @@ class CoreTest(unittest.TestCase):
                         build.check_spec()
                 self.assertIn(f"/{build.EIP_REVISION}/EIPS/eip-8558.md", fetch.call_args_list[0].args[0])
                 self.assertIn("/master/EIPS/eip-8558.md", fetch.call_args_list[1].args[0])
+
+    def test_weekly_freshness_limits(self):
+        stamp = datetime(2026, 12, 24, 12, 0, 23, tzinfo=timezone.utc)
+        with patch("sys.stderr", new_callable=io.StringIO) as warnings:
+            build.check_age(stamp, stamp + timedelta(days=4), 7)
+            self.assertEqual(warnings.getvalue(), "")
+            build.check_age(stamp, stamp + timedelta(days=7), 7)
+            self.assertIn("2026-12-24", warnings.getvalue())
+        with self.assertRaisesRegex(ValueError, "over 7 days old"):
+            build.check_age(stamp, stamp + timedelta(days=7, seconds=1), 7)
+        with self.assertRaisesRegex(ValueError, "future"):
+            build.check_age(stamp, stamp - timedelta(seconds=1), 7)
+
+    def test_stale_balances_stop_before_download(self):
+        manifest = dict(format="stakalytics-treemap-dataset/2",
+                        measure="effective_balance_eth", licence="CC-BY-4.0",
+                        through_epoch=0, through_time="2020-12-01T12:00:23Z",
+                        generated_at=datetime.now(timezone.utc).isoformat())
+        with patch("urllib.request.urlopen", return_value=io.BytesIO(json.dumps(manifest).encode())) as fetch:
+            with self.assertRaisesRegex(ValueError, "2020-12-01.*over 7 days old"):
+                build.release(max_age_days=7)
+            fetch.assert_called_once()
 
     def test_equal_boundary_probabilities(self):
         # One seat left for three equal candidates. Lower balances get no weight.

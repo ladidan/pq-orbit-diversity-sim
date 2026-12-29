@@ -11,7 +11,7 @@ if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
     echo "Local main and GitHub differ. Sync them before publishing." >&2
     exit 1
 fi
-python3 -I build.py --check-spec --max-age-days 4
+python3 -I build.py --check-spec --max-age-days 7
 python3 -m unittest -q
 cp index.html docs/index.html
 if git diff --quiet -- docs/index.html; then

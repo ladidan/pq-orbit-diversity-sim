@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 HISTORY = ROOT / "history"
 SOURCE = "https://pintail.xyz/staking/treemap/data/dataset/"
-EIP_REVISION = "92808c5065daa5690cd46c1e6973bd30e8ae6be2"
+EIP_REVISION = "59cd5a7324ec3d5e34d87223ebe98cd248e4f762"
 SEATS = 7168
 ORBIT_SEATS = 1024
 CAPS = (2048, 8192)
@@ -64,7 +64,18 @@ def eth_usd(at):
     return None
 
 
-def release(folder=None):
+def check_age(stamp, now, max_age_days):
+    age = now - stamp
+    require(age >= timedelta(0), f"Stakalytics balance timestamp {stamp.isoformat()} is in the future")
+    require(age <= timedelta(days=max_age_days),
+            f"Stakalytics balances from {stamp.date()} are over {max_age_days} days old. "
+            "Retry when a newer release is available.")
+    if age > timedelta(days=4):
+        print(f"Warning: Stakalytics balances from {stamp.date()} are over four days old.",
+              file=sys.stderr)
+
+
+def release(folder=None, max_age_days=None):
     def get(name):
         if folder:
             return (folder / name).read_bytes()
@@ -78,6 +89,8 @@ def release(folder=None):
     epoch = int(meta["through_epoch"])
     at = datetime.fromtimestamp(1606824023 + 384 * epoch, timezone.utc)
     require(at.strftime("%Y-%m-%dT%H:%M:%SZ") == meta["through_time"], "Invalid epoch")
+    if max_age_days is not None:
+        check_age(at, datetime.now(timezone.utc), max_age_days)
     files = {f["name"]: f for f in meta["files"]}
 
     def verified(name):
@@ -461,11 +474,6 @@ if __name__ == "__main__":
         if args.offline:
             parser.error("--check-spec needs network access")
         check_spec()
-    snapshot = None if args.offline else release(args.release)
-    if args.max_age_days is not None:
-        if not snapshot:
-            parser.error("--max-age-days needs a release")
-        stamp = datetime.fromisoformat(snapshot["time"].replace("Z", "+00:00"))
-        age = (datetime.now(timezone.utc) - stamp).total_seconds()
-        require(0 <= age <= args.max_age_days * 86400, "Check the source release timestamp")
-    build(snapshot)
+    if args.offline and args.max_age_days is not None:
+        parser.error("--max-age-days needs a release")
+    build(None if args.offline else release(args.release, args.max_age_days))
