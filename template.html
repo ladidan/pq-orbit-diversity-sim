@@ -346,7 +346,7 @@ pq-orbit
 <div>
 <div class="eyebrow">Preliminary scenario analysis</div>
 <h1>Core attester diversity</h1>
-<div class="meta"><button type="button" class="help" id="snapshotHelp"><time id="stamp"></time></button><a href="https://github.com/ethereum/EIPs/blob/__EIP_REVISION__/EIPS/eip-8558.md">Draft EIP-8558 ↗</a></div>
+<div class="meta"><button type="button" class="help" id="snapshotHelp"><time id="stamp"></time></button><a href="https://github.com/ethereum/consensus-specs/blob/v1.7.5/configs/mainnet.yaml#L162-L164">Izar v1.7.5 ↗</a></div>
 </div>
 <div class="intro">
 <p>The <a href="https://github.com/ethereum/lean-xmss">post-quantum signatures</a> proposed for Ethereum are about <strong>20×</strong> the size of today's BLS signatures and can't easily be combined into one.</p>
@@ -449,7 +449,7 @@ pq-orbit
 <article>
 <p id="tie"></p>
 <details name="methodology"><summary>How does a validator get in?</summary>
-<p>The simulation uses the <a href="https://github.com/ethereum/consensus-specs/blob/c18afd733f504007c494e590df78fe1962aa97b1/configs/mainnet.yaml#L159-L162">proposed Izar seat counts</a> of __CORE_SEATS__ core and __ORBIT_SEATS__ orbit validators per epoch.</p>
+<p>The simulation uses the <a href="https://github.com/ethereum/consensus-specs/blob/v1.7.5/configs/mainnet.yaml#L162-L164">Izar v1.7.5 seat counts</a> of __CORE_SEATS__ core and __ORBIT_SEATS__ orbit validators per epoch.</p>
 <p>pq-orbit ranks eligible validators by effective balance, the ETH that counts toward a vote. The simulation assumes all active validators register and qualify because the data doesn't flag exits or slashings.</p>
 <p>The simulation models which validators would form the core when pq-orbit goes live. If several validators have the same balance at the cutoff, a random draw decides who gets the remaining seats. The dashboard shows their expected shares. Subsequent changes to core membership are not modelled.</p></details>
 <details name="methodology"><summary>How do the projections work?</summary>

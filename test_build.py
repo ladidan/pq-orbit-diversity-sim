@@ -155,14 +155,16 @@ class CoreTest(unittest.TestCase):
         # The largest allocator can own many smaller validators with no core seat.
         header = "validator_index effective_balance_eth credentials_prefix withdrawal_address operator_organisation organisation operator_basis allocator_basis".split()
         rows = [header]
-        for label, amount, count in (("large", 2048, build.SEATS), ("small", 1024, 3*build.SEATS), ("", 1024, build.SEATS)):
+        # Keep network stake independent of core size for the churn calculation.
+        pool_size = 7200
+        for label, amount, count in (("large", 2048, pool_size), ("small", 1024, 3*pool_size), ("", 1024, pool_size)):
             for _ in range(count):
                 rows.append([len(rows), amount, "0x00", "", "operator", label, "", "inferred"])
         day = build.aggregate(iter(rows), {}, len(rows)-1, build.date(2027, 9, 1))
         self.assertEqual([r["id"] for r in day["models"]["snapshot"]["allocator"]], ["large"])
         self.assertEqual([r["id"] for r in day["mainnet"]], ["small","large"])
-        self.assertEqual(day["mainnet"][0]["inferred"], 3072*build.SEATS)
-        self.assertEqual(day["active"], 6144*build.SEATS)
+        self.assertEqual(day["mainnet"][0]["inferred"], 3072*pool_size)
+        self.assertEqual(day["active"], 6144*pool_size)
 
     def test_network_benchmarks(self):
         day = json.loads(max(build.HISTORY.glob("*.json")).read_text())
@@ -228,24 +230,26 @@ class CoreTest(unittest.TestCase):
             dict(id=str(i), seats=n*build.SEATS) for i, n in enumerate((3000, 1500, 1500, 1500, 1500))])
         odds = build.close_draws(model)
         self.assertEqual([odds[k]["required"] for k in ("third", "half", "twoThirds")],
-                         [2390, 3585, 4779])
+                         [1707, 2561, 3414])
         self.assertEqual(build.close_draws(dict(model, drawn=build.SEATS-1)), {})
         self.assertEqual(build.close_draws(dict(model, tied=build.SEATS)), {})
 
     def test_single_fork_timeline(self):
-        day = json.loads((build.HISTORY / "2026-12-21.json").read_text())
+        day = json.loads((build.HISTORY / "2026-12-24.json").read_text())
         models = day["models"]
         self.assertEqual(day["window"]["heze"], "2027-05-01")
         self.assertEqual(day["horizons"], ["2027-09-01"])
         self.assertEqual(len(models), 15)
+        self.assertEqual(models["snapshot"]["eth"], 10_349_182)
+        self.assertEqual(models["snapshot"]["cutoff"], 1938)
         low = models["2048-base-2027-09-01"]
         self.assertEqual(low["eth"], models["2048-optimistic-2027-09-01"]["eth"])
         self.assertEqual(low["eth"], 2048 * build.SEATS)
         self.assertEqual(low["cutoff"], 2048)
         odds = build.close_draws(low)["half"]
-        self.assertEqual((odds["groups"], odds["candidates"], odds["required"]), (2, 5046, 3585))
-        self.assertAlmostEqual(odds["chance"], 0.9297705667896, places=9)
-        self.assertEqual(models["8192-heze-0-optimistic-2027-09-01"]["eth"], 31_944_283)
+        self.assertEqual((odds["groups"], odds["candidates"], odds["required"]), (2, 5023, 2561))
+        self.assertAlmostEqual(odds["chance"], 0.8832821002730, places=9)
+        self.assertEqual(models["8192-heze-0-optimistic-2027-09-01"]["eth"], 27_786_910)
         weights = [r["weight"] for r in low["allocator"] if r["id"]]
         self.assertLess(sum(weights[:3])*3, low["eth"]*low["tied"]*2)
         self.assertGreaterEqual(sum(weights[:4])*3, low["eth"]*low["tied"]*2)
@@ -279,10 +283,12 @@ class CoreTest(unittest.TestCase):
 
     def test_reject_old_core(self):
         day = json.loads(max(build.HISTORY.glob("*.json")).read_text())
-        day.pop("coreSize")
-        with patch.object(build, "save") as save, self.assertRaisesRegex(ValueError, "Core size changed"):
-            build.build(day)
-        save.assert_not_called()
+        for old_size in (7168, None):
+            day["coreSize"] = old_size
+            with self.subTest(size=old_size), patch.object(build, "save") as save:
+                with self.assertRaisesRegex(ValueError, "Core size changed"):
+                    build.build(day)
+                save.assert_not_called()
 
     def test_offline_page_and_stale_release(self):
         with patch.object(build, "save") as save:
@@ -299,10 +305,11 @@ class CoreTest(unittest.TestCase):
             self.assertNotIn("Export CSV", save.call_args.args[1])
             self.assertIn(f"/blob/{build.EIP_REVISION}/EIPS/eip-8558.md", save.call_args.args[1])
             self.assertNotIn("__EIP_REVISION__", save.call_args.args[1])
-            self.assertEqual((day["coreSize"], day["orbitSize"]), (7168, 1024))
-            self.assertIn("7,168 core validators", save.call_args.args[1])
+            self.assertEqual((day["coreSize"], day["orbitSize"]), (5120, 1024))
+            self.assertIn("/blob/v1.7.5/configs/mainnet.yaml#L162-L164", save.call_args.args[1])
+            self.assertIn("5,120 core validators", save.call_args.args[1])
             self.assertIn("1,024 validators outside the core", save.call_args.args[1])
-            self.assertIn("14.68M ETH", save.call_args.args[1])
+            self.assertIn("10.49M ETH", save.call_args.args[1])
             self.assertEqual(set(day["models"]), expected)
             for key, model in day["models"].items():
                 self.assertNotIn("operator", model)
