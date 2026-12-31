@@ -4,7 +4,7 @@
 
 How much of Ethereum's stake would the 5,120 validators in the proposed pq-orbit core represent? How many allocators would it take to exceed one third or one half of the vote, or reach two thirds?
 
-The simulator compares **mainnet today** with the initial core under [draft EIP-8558](https://github.com/ethereum/EIPs/blob/59cd5a7324ec3d5e34d87223ebe98cd248e4f762/EIPS/eip-8558.md). It uses the [Izar v1.7.5 seat counts](https://github.com/ethereum/consensus-specs/blob/v1.7.5/configs/mainnet.yaml#L162-L164) of 5,120 core and 1,024 orbit validators per epoch.
+The simulator compares **mainnet today** with the initial core under [draft EIP-8558](https://github.com/ethereum/EIPs/blob/29924da5c9bda1e8d953e63407aa260d551a6892/EIPS/eip-8558.md). It uses the [Izar v1.7.5 seat counts](https://github.com/ethereum/consensus-specs/blob/v1.7.5/configs/mainnet.yaml#L162-L164) of 5,120 core and 1,024 orbit validators per epoch.
 
 It ranks allocators by active stake on mainnet and by core stake in each scenario. Both totals include unattributed ETH. An allocator can use several independent operators, so a shared label doesn't establish voting control.
 
@@ -43,6 +43,8 @@ The offline build uses the newest local snapshot in `history/`, which can be old
 
 With push access, run `./publish.sh` from a clean, up-to-date `main` branch. It fetches fresh data, runs the tests and pushes only [docs/index.html](docs/index.html) if it changed. GitHub Pages serves `main` from `/docs`.
 
-The weekly refresh warns when balances are over four days old and stops if they are over seven days old. If that happens, wait for a newer [Stakalytics release](https://pintail.xyz/staking/treemap/data/dataset/manifest.json) and rerun the same command.
+The script checks [Pintail](https://pintail.xyz/staking/treemap/data/dataset/manifest.json) and its [GitHub source](https://github.com/pintail-xyz/staking/tree/main/treemap/data/dataset) and uses the newest available validator data. **Balances** shows the date of the balances. **Pintail last checked** records the last successful online verification in UTC.
+
+The script warns after four days and rejects new releases with balances over seven days old. It can still recheck the published release if the epoch, release timestamp and both file checksums match.
 
 If EIP-8558 changes, publishing pauses. [Review the changes](https://github.com/ethereum/EIPs/commits/master/EIPS/eip-8558.md), revise the model and documentation as needed, then update `EIP_REVISION` in [build.py](build.py) and the draft link above.

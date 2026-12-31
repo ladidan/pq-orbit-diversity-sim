@@ -16,7 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 HISTORY = ROOT / "history"
 SOURCE = "https://pintail.xyz/staking/treemap/data/dataset/"
-EIP_REVISION = "59cd5a7324ec3d5e34d87223ebe98cd248e4f762"
+UPSTREAM = "https://raw.githubusercontent.com/pintail-xyz/staking/main/treemap/data/dataset/"
+EIP_REVISION = "29924da5c9bda1e8d953e63407aa260d551a6892"
 SEATS = 5120
 ORBIT_SEATS = 1024
 CAPS = (2048, 8192)
@@ -75,28 +76,66 @@ def check_age(stamp, now, max_age_days):
               file=sys.stderr)
 
 
-def release(folder=None, max_age_days=None):
-    def get(name):
-        if folder:
-            return (folder / name).read_bytes()
-        with urllib.request.urlopen(SOURCE + name, timeout=90) as response:
-            return response.read()
+def download(url):
+    request = urllib.request.Request(url, headers={"Cache-Control": "no-cache"})
+    with urllib.request.urlopen(request, timeout=90) as response:
+        return response.read()
 
-    meta = json.loads(get("manifest.json"))
+
+def latest_manifest():
+    # GitHub Pages can lag behind Pintail's dataset repository.
+    releases = []
+    for source in (SOURCE, UPSTREAM):
+        try:
+            meta = json.loads(download(source + "manifest.json"))
+            releases.append((source, meta))
+        except (OSError, ValueError) as error:
+            print(f"Could not check {source} ({error})", file=sys.stderr)
+    require(releases, "No Pintail manifest available")
+    return max(releases, key=lambda r: (int(r[1]["through_epoch"]), r[1]["generated_at"]))
+
+
+def page_data(path):
+    if not path.exists():
+        return {}
+    data = path.read_text(encoding="utf-8").partition('id="data">')[2].partition('</script>')[0]
+    return json.loads(data)
+
+
+def same_release(a, b):
+    return all(a.get(k) == b[k] for k in ("epoch", "generated", "hashes"))
+
+
+def release(folder=None, max_age_days=None):
+    if folder:
+        meta = json.loads((folder / "manifest.json").read_bytes())
+    else:
+        source, meta = latest_manifest()
+
     require(meta["format"] == "stakalytics-treemap-dataset/2"
             and meta["measure"] == "effective_balance_eth"
             and meta["licence"] == "CC-BY-4.0", "Review changed data format or licence")
     epoch = int(meta["through_epoch"])
     at = datetime.fromtimestamp(1606824023 + 384 * epoch, timezone.utc)
     require(at.strftime("%Y-%m-%dT%H:%M:%SZ") == meta["through_time"], "Invalid epoch")
-    if max_age_days is not None:
-        check_age(at, datetime.now(timezone.utc), max_age_days)
     files = {f["name"]: f for f in meta["files"]}
+    hashes = {k: files[k]["sha256"] for k in ("validators.csv.gz", "entities.csv")}
+    identity = dict(epoch=epoch, generated=meta["generated_at"], hashes=hashes)
+    if not folder:
+        published = page_data(ROOT / "docs" / "index.html")
+        require(epoch >= published.get("epoch", 0) and identity["generated"] >= published.get("generated", ""),
+                "Pintail release is older than the published page")
+    if max_age_days is not None:
+        now = datetime.now(timezone.utc)
+        if not folder and same_release(published, identity) and now - at > timedelta(days=max_age_days):
+            print(f"Pintail still lists the published {at.date()} balances. Rechecking files.", file=sys.stderr)
+        else:
+            check_age(at, now, max_age_days)
 
     def verified(name):
-        data = get(name)
+        data = (folder / name).read_bytes() if folder else download(source + name)
         digest = hashlib.sha256(data).hexdigest()
-        require(digest == files[name]["sha256"], f"Checksum mismatch for {name}")
+        require(digest == hashes[name], f"Checksum mismatch for {name}")
         return data
 
     entities = verified("entities.csv")
@@ -106,8 +145,7 @@ def release(folder=None, max_age_days=None):
     with gzip.open(io.BytesIO(validators), "rt", encoding="utf-8", newline="") as stream:
         result = aggregate(csv.reader(stream), names, files["validators.csv.gz"]["rows"], at.date())
     result.update(epoch=epoch, date=at.date().isoformat(), time=meta["through_time"],
-                  generated=meta["generated_at"], commit=meta["provenance"]["commit"],
-                  hashes={k: files[k]["sha256"] for k in ("validators.csv.gz", "entities.csv")})
+                  generated=meta["generated_at"], commit=meta["provenance"]["commit"], hashes=hashes)
     if not folder:
         result["ethUsd"] = eth_usd(at)
     return result
@@ -425,7 +463,7 @@ def save(path, text):
     temp.replace(path)
 
 
-def build(snapshot=None):
+def build(snapshot=None, checked=None):
     HISTORY.mkdir(exist_ok=True)
     paths = sorted(HISTORY.glob("????-??-??.json"))
     latest = json.loads(paths[-1].read_text()) if paths else None
@@ -444,6 +482,15 @@ def build(snapshot=None):
     require(day.get("coreSize") == SEATS, "Core size changed. Rebuild from a public release first")
     public = {**day, "orbitSize": ORBIT_SEATS, "horizons": horizons, "models": {
         key: {k: v for k, v in day["models"][key].items() if k != "operator"} for key in keys}}
+    # Offline builds may retain a verified check date, but never invent a new one.
+    if not checked:
+        for path in (ROOT / "index.html", ROOT / "docs" / "index.html"):
+            previous = page_data(path)
+            if same_release(previous, day) and previous.get("checked"):
+                checked = previous["checked"]
+                break
+    if checked:
+        public["checked"] = checked
     for model in public["models"].values():
         model["drawOdds"] = close_draws(model)
     payload = json.dumps(public, separators=(",", ":")).replace("<", r"\u003c")
@@ -476,4 +523,6 @@ if __name__ == "__main__":
         check_spec()
     if args.offline and args.max_age_days is not None:
         parser.error("--max-age-days needs a release")
-    build(None if args.offline else release(args.release, args.max_age_days))
+    snapshot = None if args.offline else release(args.release, args.max_age_days)
+    checked = None if args.offline or args.release else datetime.now(timezone.utc).date().isoformat()
+    build(snapshot, checked)

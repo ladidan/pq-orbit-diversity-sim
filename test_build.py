@@ -57,15 +57,52 @@ class CoreTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "future"):
             build.check_age(stamp, stamp - timedelta(seconds=1), 7)
 
-    def test_stale_balances_stop_before_download(self):
-        manifest = dict(format="stakalytics-treemap-dataset/2",
-                        measure="effective_balance_eth", licence="CC-BY-4.0",
-                        through_epoch=0, through_time="2020-12-01T12:00:23Z",
-                        generated_at=datetime.now(timezone.utc).isoformat())
-        with patch("urllib.request.urlopen", return_value=io.BytesIO(json.dumps(manifest).encode())) as fetch:
-            with self.assertRaisesRegex(ValueError, "2020-12-01.*over 7 days old"):
-                build.release(max_age_days=7)
-            fetch.assert_called_once()
+    def test_latest_manifest_prefers_newest_epoch_then_release(self):
+        def manifest(epoch, generated):
+            return json.dumps(dict(through_epoch=epoch, generated_at=generated)).encode()
+
+        older = manifest(100, "2026-12-24")
+        newer = manifest(101, "2026-12-25")
+        revised = manifest(101, "2026-12-26")
+        for site, repo, expected in ((older, newer, build.UPSTREAM), (newer, older, build.SOURCE),
+                                     (newer, revised, build.UPSTREAM), (newer, OSError(), build.SOURCE)):
+            with patch.object(build, "download", side_effect=[site, repo]), patch("sys.stderr"):
+                self.assertEqual(build.latest_manifest()[0], expected)
+        with patch.object(build, "download", side_effect=OSError()), patch("sys.stderr"):
+            with self.assertRaisesRegex(ValueError, "No Pintail manifest"):
+                build.latest_manifest()
+
+    def test_stale_balances_only_allow_verified_rechecks(self):
+        meta = dict(format="stakalytics-treemap-dataset/2", measure="effective_balance_eth",
+                    licence="CC-BY-4.0", through_epoch=0, through_time="2020-12-01T12:00:23Z",
+                    generated_at="2020-12-02T00:00:00Z",
+                    files=[dict(name=name, sha256="expected") for name in ("entities.csv", "validators.csv.gz")])
+        published = dict(epoch=0, generated=meta["generated_at"],
+                         hashes={row["name"]: row["sha256"] for row in meta["files"]})
+        with patch.object(build, "latest_manifest", return_value=(build.SOURCE, meta)), \
+                patch.object(build, "download", return_value=b"changed") as fetch:
+            for previous in ({}, dict(published, hashes={})):
+                with patch.object(build, "page_data", return_value=previous):
+                    with self.assertRaisesRegex(ValueError, "2020-12-01.*over 7 days old"):
+                        build.release(max_age_days=7)
+            with patch.object(build, "page_data", return_value=dict(published, epoch=1)):
+                with self.assertRaisesRegex(ValueError, "older than the published page"):
+                    build.release(max_age_days=7)
+            fetch.assert_not_called()
+            with patch.object(build, "page_data", return_value=published), patch("sys.stderr"):
+                with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+                    build.release(max_age_days=7)
+            fetch.assert_called_once_with(build.SOURCE + "entities.csv")
+
+    def test_offline_date_only_survives_for_same_release(self):
+        day = json.loads(max(build.HISTORY.glob("*.json")).read_text())
+        previous = dict(day, checked="2026-12-31")
+        for prior, expected in ((previous, "2026-12-31"), (dict(previous, hashes={}), None), ({}, None)):
+            with patch.object(build, "page_data", return_value=prior), patch.object(build, "save") as save:
+                build.build()
+                rendered = json.loads(re.search(r'id="data">(.*?)</script>', save.call_args.args[1])[1])
+                self.assertEqual(rendered.get("checked"), expected)
+                self.assertEqual(rendered["date"], day["date"])
 
     def test_equal_boundary_probabilities(self):
         # One seat left for three equal candidates. Lower balances get no weight.
@@ -265,7 +302,9 @@ class CoreTest(unittest.TestCase):
             manifest = dict(format="stakalytics-treemap-dataset/2",
                             measure="effective_balance_eth", licence="CC-BY-4.0",
                             through_epoch=0, through_time="2020-12-01T12:00:23Z",
-                            files=[dict(name="entities.csv", sha256="wrong")])
+                            generated_at="2020-12-02T00:00:00Z",
+                            files=[dict(name="entities.csv", sha256="wrong"),
+                                   dict(name="validators.csv.gz", sha256="wrong")])
             (path / "manifest.json").write_text(json.dumps(manifest))
             (path / "entities.csv").write_text("")
             with self.assertRaisesRegex(ValueError, "Checksum"):

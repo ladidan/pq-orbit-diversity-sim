@@ -59,6 +59,7 @@ h1{font-size:clamp(2rem,3.35vw,3rem);letter-spacing:-.055em;font-weight:620}
 h2{font-size:1.25rem;font-weight:610}
 .meta{margin-top:13px;font-size:.9rem;gap:13px;color:var(--secondary);flex-wrap:wrap}
 .meta a{padding-left:13px;border-left:1px solid var(--border)}
+#checked{display:block;margin-top:6px;color:var(--secondary);font-size:.85rem}
 .hero p{font-size:1rem;color:var(--secondary);line-height:1.57;text-wrap:pretty}
 .intro p+p{margin-top:8px}
 .question{grid-column:1/-1;border-top:1px solid var(--line);padding-top:16px;font-size:clamp(1.12rem,1.48vw,1.32rem);line-height:1.42;letter-spacing:-.025em;font-weight:540;text-wrap:balance}
@@ -347,6 +348,7 @@ pq-orbit
 <div class="eyebrow">Preliminary scenario analysis</div>
 <h1>Core attester diversity</h1>
 <div class="meta"><button type="button" class="help" id="snapshotHelp"><time id="stamp"></time></button><a href="https://github.com/ethereum/consensus-specs/blob/v1.7.5/configs/mainnet.yaml#L162-L164">Izar v1.7.5 ↗</a></div>
+<time id="checked" hidden></time>
 </div>
 <div class="intro">
 <p>The <a href="https://github.com/ethereum/lean-xmss">post-quantum signatures</a> proposed for Ethereum are about <strong>20×</strong> the size of today's BLS signatures and can't easily be combined into one.</p>
@@ -480,6 +482,11 @@ pq-orbit
 const $=id=>document.getElementById(id);
 const current=JSON.parse($('data').textContent);
 const dateText=d=>new Date(d.time).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+if(current.checked){
+ $('checked').hidden=false;
+ $('checked').dateTime=current.checked;
+ $('checked').textContent='Pintail last checked · '+dateText({time:current.checked});
+}
 const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:0});
 function compactUsd(amount){
  if(amount>=1e6)return (amount/1e6).toFixed(1).replace(/\.0$/,'')+'M';
