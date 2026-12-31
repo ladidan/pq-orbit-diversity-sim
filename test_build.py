@@ -237,22 +237,27 @@ class CoreTest(unittest.TestCase):
     def test_single_fork_timeline(self):
         day = json.loads((build.HISTORY / "2026-12-24.json").read_text())
         models = day["models"]
-        self.assertEqual(day["window"]["heze"], "2027-05-01")
-        self.assertEqual(day["horizons"], ["2027-09-01"])
+        self.assertEqual(day["window"]["heze"], "2027-02-01")
+        self.assertEqual(day["horizons"], ["2027-02-15"])
         self.assertEqual(len(models), 15)
         self.assertEqual(models["snapshot"]["eth"], 10_349_182)
         self.assertEqual(models["snapshot"]["cutoff"], 1938)
-        low = models["2048-base-2027-09-01"]
-        self.assertEqual(low["eth"], models["2048-optimistic-2027-09-01"]["eth"])
-        self.assertEqual(low["eth"], 2048 * build.SEATS)
-        self.assertEqual(low["cutoff"], 2048)
-        odds = build.close_draws(low)["half"]
+        base = models["2048-base-2027-02-15"]
+        optimistic = models["2048-optimistic-2027-02-15"]
+        self.assertEqual((base["eth"], base["cutoff"]), (10_464_313, 2019))
+        self.assertEqual((optimistic["eth"], optimistic["cutoff"]), (10_485_705, 2046))
+        self.assertEqual(build.close_draws(base), {})
+        self.assertEqual(models["8192-heze-0-optimistic-2027-02-15"]["eth"], 12_084_842)
+        weights = [r["weight"] for r in base["allocator"] if r["id"]]
+        self.assertLess(weights[0]*3, base["eth"]*base["tied"]*2)
+        self.assertGreaterEqual(sum(weights[:2])*3, base["eth"]*base["tied"]*2)
+
+    def test_majority_draw_when_all_seats_are_tied(self):
+        model = dict(tied=9929, drawn=build.SEATS, allocator=[
+            dict(id=str(i), seats=n*build.SEATS) for i, n in enumerate((3000, 2023, 2000, 1906))])
+        odds = build.close_draws(model)["half"]
         self.assertEqual((odds["groups"], odds["candidates"], odds["required"]), (2, 5023, 2561))
         self.assertAlmostEqual(odds["chance"], 0.8832821002730, places=9)
-        self.assertEqual(models["8192-heze-0-optimistic-2027-09-01"]["eth"], 27_786_910)
-        weights = [r["weight"] for r in low["allocator"] if r["id"]]
-        self.assertLess(sum(weights[:3])*3, low["eth"]*low["tied"]*2)
-        self.assertGreaterEqual(sum(weights[:4])*3, low["eth"]*low["tied"]*2)
 
     def test_reject_incomplete_download(self):
         with tempfile.TemporaryDirectory() as temp:
