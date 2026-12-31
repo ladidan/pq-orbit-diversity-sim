@@ -482,17 +482,22 @@ def build(snapshot=None, checked=None):
     require(day.get("coreSize") == SEATS, "Core size changed. Rebuild from a public release first")
     public = {**day, "orbitSize": ORBIT_SEATS, "horizons": horizons, "models": {
         key: {k: v for k, v in day["models"][key].items() if k != "operator"} for key in keys}}
-    # Offline builds may retain a verified check date, but never invent a new one.
-    if not checked:
-        for path in (ROOT / "index.html", ROOT / "docs" / "index.html"):
-            previous = page_data(path)
-            if same_release(previous, day) and previous.get("checked"):
-                checked = previous["checked"]
-                break
-    if checked:
-        public["checked"] = checked
     for model in public["models"].values():
         model["drawOdds"] = close_draws(model)
+    # A repeat check of the same data and simulation only changes the tooltip.
+    updated = None
+    for path in (ROOT / "index.html", ROOT / "docs" / "index.html"):
+        previous = page_data(path)
+        if not same_release(previous, day):
+            continue
+        checked = checked or previous.get("checked")
+        results = {k: v for k, v in previous.items() if k not in ("updated", "checked")}
+        if results == public:
+            updated = previous.get("updated") or previous.get("checked")
+            break
+    if checked:
+        public["checked"] = checked
+        public["updated"] = updated or checked
     payload = json.dumps(public, separators=(",", ":")).replace("<", r"\u003c")
     html = (ROOT / "template.html").read_text()
     html = html.replace("__EIP_REVISION__", EIP_REVISION)

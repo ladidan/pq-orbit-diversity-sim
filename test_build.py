@@ -104,6 +104,19 @@ class CoreTest(unittest.TestCase):
                 self.assertEqual(rendered.get("checked"), expected)
                 self.assertEqual(rendered["date"], day["date"])
 
+    def test_update_date_ignores_routine_checks(self):
+        def render(previous, checked):
+            with patch.object(build, "page_data", return_value=previous), patch.object(build, "save") as save:
+                build.build(checked=checked)
+                return json.loads(re.search(r'id="data">(.*?)</script>', save.call_args.args[1])[1])
+
+        first = render({}, "2026-12-31")
+        repeat = render(first, "2027-01-02")
+        self.assertEqual(repeat["updated"], "2026-12-31")
+        self.assertEqual(repeat["checked"], "2027-01-02")
+        for changed in (dict(repeat, coreSize=7168), dict(repeat, hashes={})):
+            self.assertEqual(render(changed, "2027-01-03")["updated"], "2027-01-03")
+
     def test_equal_boundary_probabilities(self):
         # One seat left for three equal candidates. Lower balances get no weight.
         rows = Counter({(100, "a", "x"): 1, (60, "b", "x"): 2,

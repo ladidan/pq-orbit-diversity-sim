@@ -41,7 +41,7 @@ svg{width:17px;height:17px;vertical-align:middle;flex-shrink:0;fill:none;stroke:
 [hidden]{display:none!important}
 body{line-height:1.55}
 .wrap{width:min(1320px,93%);margin:auto}
-.row,.between,nav,.btn,.actions,.meta{display:flex;align-items:center;gap:10px}
+.row,.between,nav,.btn,.actions{display:flex;align-items:center;gap:10px}
 .between,nav{justify-content:space-between}
 header{border-bottom:1px solid var(--line)}
 nav{height:66px}
@@ -57,9 +57,7 @@ nav{height:66px}
 .eyebrow{color:var(--mint);margin-bottom:8px}
 h1{font-size:clamp(2rem,3.35vw,3rem);letter-spacing:-.055em;font-weight:620}
 h2{font-size:1.25rem;font-weight:610}
-.meta{margin-top:13px;font-size:.9rem;gap:13px;color:var(--secondary);flex-wrap:wrap}
-.meta a{padding-left:13px;border-left:1px solid var(--border)}
-#checked{display:block;margin-top:6px;color:var(--secondary);font-size:.85rem}
+.meta{display:grid;justify-items:start;margin-top:13px;font-size:.9rem;gap:4px;color:var(--secondary)}
 .hero p{font-size:1rem;color:var(--secondary);line-height:1.57;text-wrap:pretty}
 .intro p+p{margin-top:8px}
 .question{grid-column:1/-1;border-top:1px solid var(--line);padding-top:16px;font-size:clamp(1.12rem,1.48vw,1.32rem);line-height:1.42;letter-spacing:-.025em;font-weight:540;text-wrap:balance}
@@ -260,8 +258,7 @@ summary:hover,summary::marker{color:var(--ice)}
  #theme{width:37px}
  .hero{padding:20px 2px 14px}
  h1{font-size:clamp(1.75rem,7.9vw,2.4rem)}
- .meta{font-size:.86rem;gap:9px}
- .meta a{padding-left:9px}
+ .meta{font-size:.86rem}
  .hero p{font-size:.95rem}
  .lab{padding-block:14px;margin-bottom:13px}
  .field{font-size:.93rem;margin-bottom:6px}
@@ -347,8 +344,10 @@ pq-orbit
 <div>
 <div class="eyebrow">Preliminary scenario analysis</div>
 <h1>Core attester diversity</h1>
-<div class="meta"><button type="button" class="help" id="snapshotHelp"><time id="stamp"></time></button><a href="https://github.com/ethereum/consensus-specs/blob/v1.7.5/configs/mainnet.yaml#L162-L164">Izar v1.7.5 ↗</a></div>
-<time id="checked" hidden></time>
+<div class="meta">
+<button type="button" class="help" id="snapshotHelp">Last updated on <time id="stamp"></time></button>
+<span>Specs based on: <a href="https://github.com/ethereum/consensus-specs/blob/v1.7.5/configs/mainnet.yaml#L162-L164">Izar v1.7.5 ↗</a></span>
+</div>
 </div>
 <div class="intro">
 <p>The <a href="https://github.com/ethereum/lean-xmss">post-quantum signatures</a> proposed for Ethereum are about <strong>20×</strong> the size of today's BLS signatures and can't easily be combined into one.</p>
@@ -482,11 +481,11 @@ pq-orbit
 const $=id=>document.getElementById(id);
 const current=JSON.parse($('data').textContent);
 const dateText=d=>new Date(d.time).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
-if(current.checked){
- $('checked').hidden=false;
- $('checked').dateTime=current.checked;
- $('checked').textContent='Pintail last checked · '+dateText({time:current.checked});
-}
+const updated=current.updated || current.date;
+$('stamp').dateTime=updated;
+$('stamp').textContent=dateText({time:updated});
+$('snapshotHelp').dataset.help='Validator balances as of '+dateText(current)+' at '+current.time.slice(11,16)+' UTC.'+
+ (current.checked?' Pintail last checked on '+dateText({time:current.checked})+'.':'');
 const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:0});
 function compactUsd(amount){
  if(amount>=1e6)return (amount/1e6).toFixed(1).replace(/\.0$/,'')+'M';
@@ -827,9 +826,6 @@ function render(){
  const observed=scenario==='snapshot';
  const cap=observed?2048:projectionCap;
  compute(cap);pinned=-1;
- $('stamp').dateTime=current.time;
- $('stamp').textContent='Balances · '+dateText(current);
- $('snapshotHelp').dataset.help='Validator balances as of '+dateText(current)+' at '+current.time.slice(11,16)+' UTC. Stakalytics generated this release on '+dateText({time:current.generated})+' at '+current.generated.slice(11,16)+' UTC.';
  const high=cap===8192;
  const highButton=document.querySelector('[data-cap="8192"]');
  highButton.setAttribute('aria-disabled',String(observed));
@@ -917,7 +913,7 @@ function render(){
  $('caseMethod').textContent='The base case uses a '+win.days+'-day average of '+basePace+', based on '+fmt(win.sources)+' completed or pending requests through '+dateText({time:win.end})+'. Assuming '+win.sourceETH+' ETH per source validator, the model applies a daily limit of '+fmt(base)+' ETH.';
  $('churnMethod').textContent='The optimistic case uses the full consolidation limit of '+allowance+'. The model assumes EIP-8061 takes effect at Glamsterdam and holds active stake fixed. Unused capacity doesn\'t carry over when the balance cap rises.';
  $('source').textContent='Epoch '+fmt(current.epoch)+' · '+dateText(current)+' · '+current.time.slice(11,16)+' UTC';
- $('provenance').textContent=$('source').textContent+' · '+fmt(current.validators)+' active validators · '+volume(current.active)+' ETH. Stakalytics '+current.commit.slice(0,10)+'.';
+ $('provenance').textContent=$('source').textContent+' · '+fmt(current.validators)+' active validators · '+volume(current.active)+' ETH. Stakalytics release · '+dateText({time:current.generated})+' at '+current.generated.slice(11,16)+' UTC · '+current.commit.slice(0,10)+'.';
 }
 document.querySelectorAll('[data-start]').forEach(b=>b.onclick=()=>{start=b.dataset.start;render()});
 document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>{batch=+b.dataset.batch;render()});

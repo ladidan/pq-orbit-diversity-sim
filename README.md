@@ -43,7 +43,7 @@ The offline build uses the newest local snapshot in `history/`, which can be old
 
 With push access, run `./publish.sh` from a clean, up-to-date `main` branch. It fetches fresh data, runs the tests and pushes only [docs/index.html](docs/index.html) if it changed. GitHub Pages serves `main` from `/docs`.
 
-The script checks [Pintail](https://pintail.xyz/staking/treemap/data/dataset/manifest.json) and its [GitHub source](https://github.com/pintail-xyz/staking/tree/main/treemap/data/dataset) and uses the newest available validator data. **Balances** shows the date of the balances. **Pintail last checked** records the last successful online verification in UTC.
+The script checks [Pintail](https://pintail.xyz/staking/treemap/data/dataset/manifest.json) and its [GitHub source](https://github.com/pintail-xyz/staking/tree/main/treemap/data/dataset) and uses the newest available validator data. The header shows when the simulation last changed. Hover over the date or tap it to see the balance date and the last successful Pintail check in UTC.
 
 The script warns after four days and rejects new releases with balances over seven days old. It can still recheck the published release if the epoch, release timestamp and both file checksums match.
 
