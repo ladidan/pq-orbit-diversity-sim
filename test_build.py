@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import build
 
-ROUTES = ["2048"] + [f"8192-{start}-{pct}" for start in ("heze", "izar") for pct in (0, 50, 100)]
+ROUTES = [f"{case}-{batch}" for case in ("stress", "base", "optimistic") for batch in (0, 50, 100)]
 
 
 class CoreTest(unittest.TestCase):
@@ -140,8 +140,8 @@ class CoreTest(unittest.TestCase):
             (32, "w", "y"): 1, (32, "x", "y"): 1, (32, "", "y"): 2}))
         self.assertEqual(moved, 64)
         self.assertEqual(fixed, Counter({(32, "", "y"): 2}))
-        for kwargs in (dict(budget_eth=1000), dict(batch_pct=100)):
-            final, _ = build.combine(pools, **kwargs)
+        for pct in build.BATCHES:
+            final, _ = build.combine(pools, batch_pct=pct)
             for key, (legacy, compound) in pools.items():
                 self.assertEqual(sum(legacy)+sum(compound), sum(map(sum, final[key])))
 
@@ -159,12 +159,6 @@ class CoreTest(unittest.TestCase):
     def test_four_full_validators_use_three_source_balances(self):
         key = ("a", "x", "alpha")
         pools = {key: ([], [2048] * 4)}
-        for budget in (0, 2047, 2048, 6143, 6144, 8192):
-            out, info = build.combine(pools, budget_eth=budget)
-            n = min(3, budget // 2048)
-            self.assertEqual(info["eth"], 2048*n)
-            self.assertEqual(info["fullSources"], n)
-            self.assertEqual(sorted(out[key][1]), [2048]*(3-n) + [2048*(1+n)])
         for pct, n in ((0, 0), (50, 1), (100, 3)):
             out, info = build.combine(pools, batch_pct=pct)
             self.assertEqual((info["sources"], info["eth"]), (n, n*2048))
@@ -172,34 +166,109 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(out[key], ([], [8192]))
         self.assertEqual(pools[key], ([], [2048]*4))
 
-    def test_batch_has_no_new_targets_or_chains(self):
+    def test_batch_accepts_legacy_targets_without_pre_fork_conversion(self):
         key = ("a", "x", "alpha")
         pools = {key: ([32] * 4, [])}
+        for pct, count in ((0, 0), (50, 1), (100, 3)):
+            out, info = build.combine(pools, batch_pct=pct)
+            self.assertEqual(info, dict(potential=96, eth=32*count, sources=count))
+            self.assertEqual(sorted(out[key][0]), [32]*(3-count) + [32*(1+count)])
+            self.assertEqual(out[key][1], [])
+        self.assertEqual(pools[key], ([32] * 4, []))
+
+    def test_batch_can_fill_more_than_one_target_in_a_mixed_group(self):
+        key = ("a", "x", "alpha")
+        pools = {key: ([32] * 194, [2048])}
         out, info = build.combine(pools, batch_pct=100)
-        self.assertEqual(out, pools)
-        self.assertEqual(info["potential"], 0)
+        self.assertEqual(out[key], ([64], [8192]))
+        self.assertEqual(info["sources"], 193)
+        self.assertEqual(info["eth"], 193*32)
+
+    def test_batch_has_no_new_targets_or_chains(self):
+        key = ("a", "x", "alpha")
+        pools = {key: ([32], [])}
+        self.assertEqual(build.combine(pools, batch_pct=100), (pools, dict(potential=0, eth=0, sources=0)))
         out, info = build.combine({key: ([32, 32], [8192, 8180, 2048, 2048])}, batch_pct=100)
         self.assertEqual(sorted(out[key][1]), [4160, 8180, 8192])
         self.assertEqual(info["eth"], 2112)
         with self.assertRaises(ValueError):
-            build.combine(pools, batch_pct=100, budget_eth=1)
+            build.combine(pools, batch_pct=101)
 
-    def test_days_after_heze_only(self):
-        # One labelled pool plus a fixed set large enough to select a core.
-        key = ("a", "x", "alpha")
-        pools = {key: ([], [2048]*4)}
-        fixed = Counter({(32, "x", "alpha"): build.SEATS})
-        total = 32 * build.SEATS + 8192
+    def test_rounded_scenario_inputs(self):
+        plans = build.participation()
+        self.assertEqual(len(plans), 41)
+        self.assertEqual({k: plans[k][0]["base"] for k in ("binance", "bitmine", "figment")},
+                         {"binance": 40, "bitmine": 85, "figment": 50})
+        self.assertEqual(plans["ethereum-foundation"][0], dict.fromkeys(build.MIGRATIONS, 100))
+        for inputs, _ in plans.values():
+            self.assertTrue(all(v % 5 == 0 for v in inputs.values()))
+            self.assertLessEqual(inputs["stress"], inputs["base"])
+            self.assertLessEqual(inputs["base"], inputs["optimistic"])
+
+    def test_foundation_full_participation_in_all_scenarios(self):
+        fixed = Counter({(32, "", "ethereum-foundation"): 17})
+        pools = {("a", "ef", "ethereum-foundation"): ([32] * 11, [2048, 2047, 64])}
+        for case in build.MIGRATIONS:
+            self.assertEqual(build.migrate(fixed, pools, case, build.participation()), (fixed, pools))
+
+    def test_nested_migration_preserves_whole_balances(self):
+        plans = build.participation()
+        fixed = Counter({(32, "", ""): 100, (1024, "op", "figment"): 20})
+        pools = {(str(i), "op", "bitmine"): ([33]*20, [2048]*20) for i in range(3)}
+        previous = Counter()
+        for case in build.MIGRATIONS:
+            selected, groups = build.migrate(fixed, pools, case, plans)
+            self.assertEqual(selected, Counter({
+                k: n * plans[k[2] or "*"][0][case] // 100 for k, n in fixed.items()}))
+            n = plans["bitmine"][0][case] // 5
+            self.assertEqual(groups, {key: ([33]*n, [2048]*n) for key in pools})
+            buckets = build.buckets_for(selected, groups)
+            self.assertLessEqual(previous, buckets)
+            previous = buckets
+
+    def test_largest_first_across_pools_and_fixed_stake(self):
+        plans = build.participation()
+        fixed = Counter({(2048, "", "binance"): 1})
+        pools = {("a", "op", "binance"): ([32]*160, []),
+                 ("b", "op", "binance"): ([], [1024]*3)}
+        other, chosen = build.migrate(fixed, pools, "base", plans)
+        # 40% of 10,240 ETH is exactly 4,096 ETH.
+        self.assertEqual(other, fixed)
+        self.assertEqual(chosen, {("b", "op", "binance"): ([], [1024]*2)})
+        self.assertEqual(build.migrate(fixed, pools, "base", plans),
+                         build.migrate(fixed, dict(reversed(pools.items())), "base", plans))
+
+    def test_migration_across_small_pools(self):
+        plans = build.participation()
+        pools = {(str(i), "op", "a"): ([], [2048]) for i in range(20)}
+        last = set()
+        for case in build.MIGRATIONS:
+            _, selected = build.migrate(Counter(), pools, case, plans)
+            self.assertLessEqual(last, selected.keys())
+            self.assertEqual(len(selected), plans["*"][0][case] // 5)
+            self.assertEqual(selected, build.migrate(Counter(), dict(reversed(pools.items())), case, plans)[1])
+            last = set(selected)
+
+    def test_mass_consolidations_only_use_migrating_validators(self):
+        pools = {("a", "x", "alpha"): ([], [2048]*20)}
+        fixed = Counter({(32, "x", "alpha"): 16000})
+        total = 32 * 16000 + 20 * 2048
         network = [Counter(x=total), Counter(alpha=total)]
-        for day in (1, 5, 6):
-            states = dict(build.project(fixed, pools, network, {}, build.date(2027, 3, day),
-                                        build.date(2027, 3, 5), build.date(2027, 3, 7), 2048,
-                                        build.date(2027, 1, 26), 2048))
-            early = states["8192-heze-0"]
-            self.assertEqual(early["after"]["eth"], (7-max(day, 5))*2048)
-            self.assertEqual(states["8192-izar-0"]["moved"], 0)
-            self.assertEqual(states["8192-izar-100"]["batch"]["eth"], 6144)
-            self.assertEqual(states["8192-heze-100"]["validators"], build.SEATS+1)
+        states = dict(build.project(fixed, pools, network, {}, 0))
+        for case, pct in build.participation()["*"][0].items():
+            before = states[f"{case}-0"]
+            after = states[f"{case}-100"]
+            self.assertEqual(before["active"], total*pct//100)
+            self.assertEqual(before["active"], after["active"])
+            self.assertEqual(before["allocator"][0]["network"], total)
+            n = pct // 5
+            self.assertEqual(after["batch"]["eth"], (n-(n+3)//4)*2048)
+            self.assertEqual(before["validators"]-after["validators"], after["batch"]["sources"])
+
+    def test_changed_rates_require_new_aggregates(self):
+        with patch.object(build, "participation_hash", return_value="changed"):
+            with self.assertRaisesRegex(ValueError, "participation rates"):
+                build.build()
 
     def test_mainnet_counts_allocators_outside_the_core(self):
         # The largest allocator can own many smaller validators with no core seat.
@@ -221,7 +290,6 @@ class CoreTest(unittest.TestCase):
         horizons, rates, window = build.rates(day["active"])
         start = build.date.fromisoformat(day["date"])
         fork = build.date.fromisoformat(window["glamsterdam"])
-        heze = build.date.fromisoformat(window["heze"])
         self.assertEqual(set(rates), set(build.CASES))
         self.assertEqual(rates["base"], round(window["sources"] * window["sourceETH"] / window["days"]))
         self.assertLess(rates["base"], rates["optimistic"])
@@ -230,39 +298,38 @@ class CoreTest(unittest.TestCase):
         for end in horizons:
             days = (build.date.fromisoformat(end) - build.date.fromisoformat(day["date"])).days
             for case, rate in rates.items():
-                after_rate = rate if case == "base" else window["postGloas"]
+                after_rate = window["postGloas"] if case == "optimistic" else rate
                 finish = build.date.fromisoformat(end)
-                split = max(start, heze)
                 for route in ROUTES:
                     key = f"{route}-{case}-{end}"
                     if days <= 0:
                         self.assertNotIn(key, day["models"])
                         continue
                     m = day["models"][key]
-                    self.assertLessEqual(m["moved"], build.consolidation_budget(start, finish, fork, rate, after_rate))
-                    self.assertGreaterEqual(m["moved"], 0)
-                    if route == "2048":
-                        continue
-                    _, cap_start, pct = route.split("-")
-                    after = m["after"]
+                    migration, share = route.split("-")
+                    share = int(share)
+                    budget = build.consolidation_budget(start, finish, fork, rate, after_rate)
+                    self.assertTrue(0 <= m["moved"] <= budget)
+                    self.assertEqual(m["moved"], day["models"][f"base-0-{case}-{end}"]["moved"])
+                    self.assertTrue(0 < m["active"] < day["active"])
+                    baseline = day["models"][f"{migration}-0-{case}-{end}"]
+                    self.assertEqual(m["active"], baseline["active"])
                     batch = m["batch"]
-                    self.assertEqual(m["moved"], m["before"] + after["eth"])
-                    self.assertLessEqual(batch["eth"]*100, int(pct)*batch["potential"])
-                    baseline = day["models"][f"8192-{cap_start}-0-{case}-{end}"]
+                    self.assertLessEqual(batch["eth"]*100, share*batch["potential"])
+                    self.assertLessEqual(batch["potential"], m["active"])
                     self.assertEqual(m["validators"] + batch["sources"], baseline["validators"])
-                    if pct == "100":
+                    if share == 100:
                         self.assertEqual(batch["eth"], batch["potential"])
-                    if cap_start == "izar":
-                        self.assertEqual(after["eth"], 0)
-                        if pct == "0":
-                            self.assertEqual(m["allocator"], day["models"][f"2048-{case}-{end}"]["allocator"])
-                    else:
-                        self.assertLessEqual(m["before"], build.consolidation_budget(start, split, fork, rate, after_rate))
-                        self.assertLessEqual(after["eth"], build.consolidation_budget(split, finish, fork, rate, after_rate))
+                    if share == 0:
+                        self.assertLessEqual(m["eth"], 2048 * build.SEATS)
+                if days > 0:
+                    active = [day["models"][f"{k}-0-{case}-{end}"]["active"] for k in build.MIGRATIONS]
+                    self.assertLess(active[0], active[1])
+                    self.assertLess(active[1], active[2])
 
     def test_glamsterdam_churn(self):
         _, rates, window = build.rates(44_292_283)
-        self.assertEqual(rates, {"base": 67055, "optimistic": 94275})
+        self.assertEqual(rates, {"none": 0, "base": 67055, "optimistic": 94275})
         self.assertEqual(window["postGloas"], 151875)
         for start, end, expected in ((24, 26, 2*94275), (25, 27, 94275+151875),
                                      (26, 28, 2*151875), (27, 27, 0), (27, 29, 2*151875)):
@@ -289,18 +356,21 @@ class CoreTest(unittest.TestCase):
         models = day["models"]
         self.assertEqual(day["window"]["heze"], "2027-02-01")
         self.assertEqual(day["horizons"], ["2027-02-15"])
-        self.assertEqual(len(models), 15)
+        self.assertEqual(len(models), 28)
         self.assertEqual(models["snapshot"]["eth"], 10_349_182)
         self.assertEqual(models["snapshot"]["cutoff"], 1938)
-        base = models["2048-base-2027-02-15"]
-        optimistic = models["2048-optimistic-2027-02-15"]
-        self.assertEqual((base["eth"], base["cutoff"]), (10_464_313, 2019))
-        self.assertEqual((optimistic["eth"], optimistic["cutoff"]), (10_485_705, 2046))
-        self.assertEqual(build.close_draws(base), {})
-        self.assertEqual(models["8192-heze-0-optimistic-2027-02-15"]["eth"], 12_084_842)
-        weights = [r["weight"] for r in base["allocator"] if r["id"]]
-        self.assertLess(weights[0]*3, base["eth"]*base["tied"]*2)
-        self.assertGreaterEqual(sum(weights[:2])*3, base["eth"]*base["tied"]*2)
+        default = models["base-0-base-2027-02-15"]
+        self.assertEqual((default["eth"], default["active"]), (10_395_367, 30_951_733))
+        self.assertEqual(default["cutoff"], 1939)
+        full = models["base-100-base-2027-02-15"]
+        self.assertEqual((full["eth"], full["cutoff"]), (26_690_186, 1033))
+        self.assertEqual(full["batch"]["eth"], 19_792_496)
+        self.assertEqual([round(models[f"{m}-0-base-2027-02-15"]["active"]*100/day["active"])
+                          for m in build.MIGRATIONS], [45, 70, 90])
+        weights = [r["weight"] for r in default["allocator"] if r["id"]]
+        total = default["eth"] * default["tied"]
+        self.assertLess(sum(weights[:2])*3, total*2)
+        self.assertGreaterEqual(sum(weights[:3])*3, total*2)
 
     def test_majority_draw_when_all_seats_are_tied(self):
         model = dict(tied=9929, drawn=build.SEATS, allocator=[
@@ -365,13 +435,21 @@ class CoreTest(unittest.TestCase):
             self.assertEqual((day["coreSize"], day["orbitSize"]), (5120, 1024))
             self.assertIn("/blob/v1.7.5/configs/mainnet.yaml#L162-L164", save.call_args.args[1])
             self.assertIn("5,120 core validators", save.call_args.args[1])
+            self.assertIn("How does a validator get into the core?", save.call_args.args[1])
+            self.assertIn("approve EL registration requests", save.call_args.args[1])
+            self.assertIn("control their withdrawal credentials", save.call_args.args[1])
             self.assertIn("1,024 validators outside the core", save.call_args.args[1])
-            self.assertIn("10.49M ETH", save.call_args.args[1])
+            self.assertIn("Migration by Izar", save.call_args.args[1])
+            self.assertIn("Who might migrate in time?", save.call_args.args[1])
+            self.assertIn('data-migration="base" aria-pressed="true"', save.call_args.args[1])
+            self.assertNotIn('data-migration="100"', save.call_args.args[1])
+            self.assertNotIn("data-cap=", save.call_args.args[1])
+            self.assertNotIn("data-start=", save.call_args.args[1])
             self.assertEqual(set(day["models"]), expected)
             for key, model in day["models"].items():
                 self.assertNotIn("operator", model)
-                cap = 2048 if key == "snapshot" else int(key.split("-")[0])
-                self.assertLessEqual(model["eth"], min(build.SEATS * cap, day["active"]))
+                cap = 2048 if key == "snapshot" else 8192
+                self.assertLessEqual(model["eth"], min(build.SEATS * cap, model["active"]))
                 self.assertLessEqual(model["validators"], day["validators"])
                 self.assertGreaterEqual(model["validators"], build.SEATS)
             save.reset_mock()

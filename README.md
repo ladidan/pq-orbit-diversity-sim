@@ -10,19 +10,17 @@ It ranks allocators by active stake on mainnet and by core stake in each scenari
 
 ## Scenarios
 
-| Scenario | Consolidation pace |
-| --- | --- |
-| Current balances | No further consolidations. |
-| Base case | About 2,095 consolidations a day, based on a fixed 90-day sample and 32 ETH per request. |
-| Optimistic case | Full regular consolidation allowance, assuming [EIP-8061](https://eips.ethereum.org/EIPS/eip-8061) takes effect at Glamsterdam. |
+The starting scenario uses the recent consolidation pace, base migration assumptions and no mass consolidations. The dates and migration rates are hypothetical.
 
-Both projections hold total stake constant and test a 2,048 ETH cap or a hypothetical 8,192 ETH cap from Heze or Izar. With the higher cap, the simulator also tests mass consolidations at Izar. Only validators sharing a withdrawal address, operator and allocator can consolidate together.
+1. **Before Izar**, regular consolidations stop, follow the recent pace (about 2,095 per day at 32 ETH each), or use the full allowance. The model assumes [EIP-8061](https://eips.ethereum.org/EIPS/eip-8061) takes effect at Glamsterdam and keeps the 2,048 ETH cap until Izar.
+2. **Migration** uses the author's [illustrative rates](participation.csv) for Stress, Base and Optimistic. Each allocator has a rounded stake target. The remaining labels and unattributed ETH use the default rate. The model samples whole validators across balance sizes or takes the largest balances first where specified. The network share is an output. The rates do not represent provider commitments.
+3. **At Izar**, the model allows both 0x01 and 0x02 validators to receive stake. It assumes recipients [register their own PQ keys first](https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/heze/beacon-chain.md#L536-L598) and opt into an [8,192 ETH limit](https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/fork.md#L56-L69). The model groups migrating validators by withdrawal address, operator and allocator. It applies the selected percentage to the ETH that can move in whole transfers within each group. The [fork specification](https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/fork.md#L168-L235) also allows partial transfers and handles queued requests first. The model omits both.
 
-The model assumes all active validators qualify and register. It averages over ties at the cutoff. See **Methodology** on the dashboard for details.
+The simulator selects the largest eligible validators after migration and averages across ties at the cutoff. The two core percentages divide the same ETH by pre-fork stake and by stake still active after Izar. Orbit waits assume a registered validator outside the core.
 
 ## Run locally
 
-Open [docs/index.html](docs/index.html) in a browser for the published version. It works offline.
+Open [docs/index.html](docs/index.html) in a browser to review the current build. It works offline.
 
 To rebuild `index.html` locally, use Python 3.10 or later from the repository root.
 
@@ -36,6 +34,7 @@ The offline build uses the newest local snapshot in `history/`, which can be old
 ## Code and data
 
 - [build.py](build.py) checks the public data, simulates consolidations and selects the core. [projections.csv](projections.csv) sets the historical sample and target fork dates.
+- [participation.csv](participation.csv) uses five percentage point increments. After changing it, rebuild from the public validator data before using offline mode again.
 - [template.html](template.html) calculates voting thresholds and renders the charts. Edit it to change the page.
 - [Stakalytics](https://pintail.xyz/staking/treemap/data/dataset/README.md) provides validator balances and labels under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Coinbase supplies the optional USD conversion at the snapshot time. [Inter](INTER-LICENSE.txt) is bundled under the SIL Open Font License.
 

@@ -20,10 +20,9 @@ UPSTREAM = "https://raw.githubusercontent.com/pintail-xyz/staking/main/treemap/d
 EIP_REVISION = "29924da5c9bda1e8d953e63407aa260d551a6892"
 SEATS = 5120
 ORBIT_SEATS = 1024
-CAPS = (2048, 8192)
-STARTS = ("heze", "izar")
+MIGRATIONS = ("stress", "base", "optimistic")
 BATCHES = (0, 50, 100)
-CASES = ("base", "optimistic")
+CASES = ("none", "base", "optimistic")
 ROLES = ("operator", "allocator")
 
 
@@ -166,7 +165,7 @@ def rates(active_eth):
     epoch_limit = active_eth // 65536
     optimistic = max(0, epoch_limit - 256) * 225
     require(0 < base < optimistic, "Review consolidation benchmarks")
-    return [izar.isoformat()], dict(base=base, optimistic=optimistic), dict(
+    return [izar.isoformat()], dict(none=0, base=base, optimistic=optimistic), dict(
         start=start.isoformat(), end=end.isoformat(), days=days, sources=int(row["merge_sources"]),
         sourceETH=int(row["eth_per_source"]), heze=heze.isoformat(),
         glamsterdam=glamsterdam.isoformat(), postGloas=epoch_limit * 225)
@@ -207,75 +206,106 @@ def ordinary_2048(pools, budget_eth):
     return result, moved
 
 
-def merge_plan(legacy, compound, allow_upgrade):
-    """Plan disjoint 8,192 ETH targets. A target never feeds another in this pass."""
-    small = deque(sorted(legacy))
-    large = deque(sorted(compound))
-    while large or (allow_upgrade and len(small) > 1):
-        upgrade = not large
-        target = small.pop() if upgrade else large.pop()
-        room = 8192 - target
-        incoming = []
-        # Try the largest compounding key, then the smallest if space is tight.
-        # Use remaining room for 0x01 sources.
-        while large and large[0] <= room:
-            src = large.pop() if large[-1] <= room else large.popleft()
-            incoming.append(src)
-            room -= src
-        legacy_in = []
-        while small and small[0] <= room:
-            src = small.popleft()
-            legacy_in.append(src)
-            room -= src
-        yield target, upgrade, incoming, legacy_in
-    if small:
-        yield None, False, [], list(small)
+def participation_hash():
+    return hashlib.sha256((ROOT / "participation.csv").read_bytes()).hexdigest()
 
 
-def combine(pools, *, budget_eth=None, batch_pct=None):
-    """Apply one ordinary budget OR a share of feasible fork-time source ETH."""
-    require((budget_eth is None) != (batch_pct is None), "Choose one consolidation mechanism")
-    at_fork = batch_pct is not None
-    if at_fork:
-        require(0 <= batch_pct <= 100, "Invalid fork participation")
-    else:
-        require(budget_eth >= 0, "Negative churn budget")
+def participation():
+    """Illustrative shares of stake by allocator, in five-point steps."""
     plans = {}
-    potential = 0
-    for key, (legacy, compound) in pools.items():
-        plan = list(merge_plan(legacy, compound, allow_upgrade=not at_fork))
-        amount = sum(sum(c) + sum(l) for target, _, c, l in plan if target is not None)
-        potential += amount
-        plans[key] = plan, amount
+    with (ROOT / "participation.csv").open() as stream:
+        for row in csv.DictReader(stream):
+            label = row["allocator"]
+            rates = [int(row[case]) for case in MIGRATIONS]
+            require(label and label not in plans and row["selection"] in ("spread", "largest")
+                    and rates == sorted(rates) and all(v in range(0, 101, 5) for v in rates),
+                    f"Invalid participation assumptions for {label}")
+            plans[label] = (dict(zip(MIGRATIONS, rates)), row["selection"])
+    require("*" in plans, "Missing default participation assumptions")
+    return plans
 
-    result = {}
-    moved = sources = full_sources = 0
-    for key, (plan, amount) in plans.items():
-        budget = (amount * batch_pct // 100 if at_fork
-                  else amount * min(budget_eth, potential) // max(1, potential))
-        legacy, compound = [], []
-        for target, upgrade, incoming, legacy_in in plan:
-            if target is None:
-                legacy.extend(legacy_in)
-                continue
-            initial = target
-            for values, unused in ((incoming, compound), (legacy_in, legacy)):
-                for value in values:
-                    if value > budget:
-                        unused.append(value)
-                        continue
-                    target += value
-                    budget -= value
-                    moved += value
-                    sources += 1
-                    full_sources += value == 2048
-            require(target <= 8192, "Overfilled target")
-            if upgrade and target == initial:
-                legacy.append(target)
+
+def migrate(fixed, pools, case, plans):
+    """Select whole validators after ordinary consolidations, before the Izar batch.
+
+    Work from largest to smallest within each allocator. Select validators in a
+    repeatable 20-validator cycle, or fill the stake allowance largest first.
+    Keep the order identical across cases so higher rates retain earlier picks.
+    """
+    require(case in MIGRATIONS, "Invalid migration scenario")
+    groups = defaultdict(list)
+    for key, balances in pools.items():
+        for kind, values in enumerate(balances):
+            for eth, n in Counter(values).items():
+                groups[key[2]].append((eth, kind, key, n))
+    for key, n in fixed.items():
+        groups[key[2]].append((key[0], -1, key, n))
+
+    other = Counter()
+    retained = defaultdict(lambda: ([], []))
+    for allocator, entries in groups.items():
+        rates, selection = plans.get(allocator, plans["*"])
+        pct = rates[case]
+        remaining = sum(eth * n for eth, _, _, n in entries) * pct // 100
+        # A stride coprime to 20 spreads each five-point increment across balances.
+        offset = hashlib.sha256(allocator.encode()).digest()[0] % 20
+        ranks = [(offset + i * 7) % 20 for i in range(20)]
+        position = 0
+        for eth, kind, key, n in sorted(entries, reverse=True):
+            if selection == "largest":
+                count = min(n, remaining // eth) if eth else 0
+                # Stop at the first balance that exceeds the allowance.
+                remaining = remaining - count * eth if count == n else 0
             else:
-                compound.append(target)
-        result[key] = legacy, compound
-    return result, dict(eth=moved, sources=sources, fullSources=full_sources, potential=potential)
+                full, extra = divmod(n, 20)
+                count = full * (pct // 5) + sum(
+                    ranks[(position + i) % 20] < pct // 5 for i in range(extra))
+                position += n
+            if count:
+                if kind == -1:
+                    other[key] = count
+                else:
+                    retained[key][kind].extend([eth] * count)
+    return other, dict(retained)
+
+
+def combine(pools, *, batch_pct):
+    """Model whole transfers at Izar into self-registered 0x01 or 0x02 targets."""
+    require(batch_pct in BATCHES, "Invalid fork participation")
+    result = {}
+    moved = sources = potential = 0
+    for key, balances in pools.items():
+        # Both credential types can opt into 8,192 ETH at registration.
+        # Preserve the original type for accounting. Each validator is used once.
+        candidates = deque(sorted((eth, kind) for kind, values in enumerate(balances)
+                                  for eth in values))
+        plan = []
+        while candidates:
+            target, target_kind = candidates.pop()
+            room = 8192 - target
+            incoming = []
+            while candidates and candidates[0][0] <= room:
+                src, kind = candidates.pop() if candidates[-1][0] <= room else candidates.popleft()
+                incoming.append((src, kind))
+                room -= src
+            plan.append((target, target_kind, incoming))
+        amount = sum(src for _, _, incoming in plan for src, _ in incoming)
+        potential += amount
+        budget = amount * batch_pct // 100
+        remaining = [], []
+        for target, target_kind, incoming in plan:
+            for src, kind in incoming:
+                if src > budget:
+                    remaining[kind].append(src)
+                    continue
+                target += src
+                budget -= src
+                moved += src
+                sources += 1
+            require(target <= 8192, "Overfilled target")
+            remaining[target_kind].append(target)
+        result[key] = remaining
+    return result, dict(eth=moved, sources=sources, potential=potential)
 
 
 def consolidation_budget(start, end, glamsterdam, before_rate, after_rate):
@@ -284,41 +314,34 @@ def consolidation_budget(start, end, glamsterdam, before_rate, after_rate):
     return (split - start).days * before_rate + (end - split).days * after_rate
 
 
-def project(fixed, pools, network, names, as_of, heze, end, pace, glamsterdam, after_rate):
-    """Keep a single 2,048 control and compare early and fork-only cap changes."""
-    require(as_of < end and heze < end, "Invalid timeline")
-    split = max(as_of, heze)
-    before_budget = consolidation_budget(as_of, split, glamsterdam, pace, after_rate)
-    after_budget = consolidation_budget(split, end, glamsterdam, pace, after_rate)
-    low, moved = ordinary_2048(pools, before_budget + after_budget)
-    def score(state, ordinary, **extra):
-        buckets = buckets_for(fixed, state)
-        return dict(select(buckets, network, names), validators=sum(buckets.values()),
-                    moved=ordinary, **extra)
-    yield "2048", score(low, moved)
-
-    early, pre = ordinary_2048(pools, before_budget)
-    early, high = combine(early, budget_eth=after_budget)
-    for start in STARTS:
-        if start == "heze":
-            state, before, after = early, pre, high
-        else:
-            state, before, after = low, moved, dict(eth=0, sources=0, fullSources=0)
-        for pct in BATCHES:
-            # At the fork only existing compounding targets can receive stake.
-            final, batch = combine(state, batch_pct=pct)
-            yield f"8192-{start}-{pct}", score(final, before + after["eth"],
-                before=before, after=after, batch=batch)
+def project(fixed, pools, network, names, budget):
+    """Apply the pre-fork queue, then migration and the Izar batch."""
+    state, moved = ordinary_2048(pools, budget)
+    plans = participation()
+    for migration in MIGRATIONS:
+        other, participating = migrate(fixed, state, migration, plans)
+        active = sum(k[0] * n for k, n in other.items()) + sum(
+            sum(a) + sum(b) for a, b in participating.values())
+        for batch_pct in BATCHES:
+            final, batch = combine(participating, batch_pct=batch_pct)
+            buckets = buckets_for(other, final)
+            core = select(buckets, network, names, migrated=active)
+            yield f"{migration}-{batch_pct}", dict(core, active=active, validators=sum(buckets.values()),
+                                            moved=moved, batch=batch)
 
 
-def select(buckets, network, names, size=SEATS):
+def select(buckets, network, names, size=SEATS, *, migrated=None):
     # All rows at the boundary have equal selection probability. Use integer
     # numerators with one common divisor to avoid rounding before thresholds.
     distribution = Counter()
     for (balance, op, alloc), count in buckets.items():
         distribution[balance] += count
     active = sum(balance * n for balance, n in distribution.items())
-    require(all(sum(c.values()) == active for c in network), "Stake changed")
+    # Network weights always describe pre-fork mainnet for the comparison chart.
+    if migrated is None:
+        require(all(sum(c.values()) == active for c in network), "Stake changed")
+    else:
+        require(active == migrated <= sum(network[1].values()), "Migrated stake changed")
     left = size
     for cutoff, tied in sorted(distribution.items(), reverse=True):
         if left <= tied:
@@ -386,8 +409,8 @@ def aggregate(rows, names, expected, as_of):
                 weights[key] += eth * n * (base["drawn"] if eth == base["cutoff"] else base["tied"])
         for row in base[role]:
             row["inferred"] = weights[row["id"]]
-    models = {"snapshot": dict(base, moved=0, validators=expected)}
     active = sum(network[0].values())
+    models = {"snapshot": dict(base, moved=0, validators=expected, active=active)}
     horizons, cases, window = rates(active)
     glamsterdam = date.fromisoformat(window["glamsterdam"])
     for horizon in horizons:
@@ -396,9 +419,8 @@ def aggregate(rows, names, expected, as_of):
             continue
         for case, pace in cases.items():
             after_rate = window["postGloas"] if case == "optimistic" else pace
-            for route, model in project(fixed, pools, network, names, as_of,
-                                        date.fromisoformat(window["heze"]), end, pace,
-                                        glamsterdam, after_rate):
+            budget = consolidation_budget(as_of, end, glamsterdam, pace, after_rate)
+            for route, model in project(fixed, pools, network, names, budget):
                 models[f"{route}-{case}-{horizon}"] = model
     # Rank the full validator set independently of who qualifies for the core.
     mainnet = []
@@ -412,6 +434,7 @@ def aggregate(rows, names, expected, as_of):
         if cumulative * 3 >= active * 2:
             break
     return dict(validators=expected, active=active, coreSize=SEATS, models=models, mainnet=mainnet,
+                participationHash=participation_hash(),
                 horizons=horizons, rates=cases, window=window)
 
 
@@ -477,9 +500,10 @@ def build(snapshot=None, checked=None):
     require("mainnet" in day, "Refresh from a public release to include mainnet allocator totals")
     require((day["horizons"], day.get("rates"), day.get("window")) == rates(day["active"]), "Rebuild after updating projections")
     horizons = [h for h in day["horizons"] if h > day["date"]]
-    routes = ["2048"] + [f"8192-{start}-{pct}" for start in STARTS for pct in BATCHES]
+    routes = [f"{migration}-{batch}" for migration in MIGRATIONS for batch in BATCHES]
     keys = ["snapshot"] + [f"{route}-{case}-{h}" for h in horizons for route in routes for case in CASES]
     require(day.get("coreSize") == SEATS, "Core size changed. Rebuild from a public release first")
+    require(day.get("participationHash") == participation_hash(), "Rebuild after updating participation rates")
     public = {**day, "orbitSize": ORBIT_SEATS, "horizons": horizons, "models": {
         key: {k: v for k, v in day["models"][key].items() if k != "operator"} for key in keys}}
     for model in public["models"].values():
@@ -502,7 +526,6 @@ def build(snapshot=None, checked=None):
     html = (ROOT / "template.html").read_text()
     html = html.replace("__EIP_REVISION__", EIP_REVISION)
     html = html.replace("__CORE_SEATS__", f"{SEATS:,}").replace("__ORBIT_SEATS__", f"{ORBIT_SEATS:,}")
-    html = html.replace("__CORE_CAP__", f"{SEATS * CAPS[0] / 1e6:.2f}M")
     font = base64.b64encode((ROOT / "inter.woff2").read_bytes()).decode()
     license_text = (ROOT / "INTER-LICENSE.txt").read_text()
     html = html.replace("__FONT__", font).replace("__LICENSE__", license_text)
