@@ -492,7 +492,7 @@ pq-orbit
 <div class="field"><button class="help" id="batchHelp">Mass consolidations at Izar</button></div>
 <div class="choices batch" role="group" aria-label="Share of eligible migrating stake consolidated at Izar">
 <button data-batch="0" aria-pressed="true" data-help="Keep each migrating validator's balance separate at Izar.">0%</button>
-<button data-batch="50" aria-pressed="false">Up to 50%</button>
+<button data-batch="50" aria-pressed="false" data-help="Up to half of the eligible ETH is consolidated.">Up to 50%</button>
 <button data-batch="100" aria-pressed="false">100%</button>
 </div><div class="readout" id="batchNote"></div></div>
 <details class="paceDetails">
@@ -600,8 +600,8 @@ pq-orbit
 <p>Both 0x01 and 0x02 validators can receive stake at Izar. The model assumes each recipient registers its own PQ key first and chooses an 8,192 ETH limit.</p>
 <p>Three validators can transfer their balances to a fourth.<br><strong>4 × 2,048 ETH → 1 × 8,192 ETH</strong></p>
 <p>At <strong>100%</strong>, the fourth validator receives 6,144 ETH. At <strong>50%</strong>, the limit is 3,072 ETH, so only one 2,048 ETH balance fits.</p>
-<p>The model applies the percentage to whole transfers within each group sharing a withdrawal address, operator and allocator.</p>
-<p>The <a href="https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/fork.md#L208-L242">Izar spec</a> also allows partial transfers and processes pending consolidations first. The model omits both. ETH can consolidate before Izar and again at the fork.</p></details>
+<p>For simplicity, the simulation transfers whole validator balances. The <a href="https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/fork.md#L208-L242">Izar specification</a> also allows partial transfers.</p>
+<p>The percentage applies within each group sharing a withdrawal address, operator and allocator. The simulation skips the pending queue. ETH can consolidate before Izar and again at the fork.</p></details>
 <details name="methodology"><summary>Whose votes count?</summary>
 <p>Finality counts votes from the current core. Fork choice uses the core at the last justified checkpoint. If a validator has since left the core, its latest vote can still count for fork choice, even if it cast that vote in the orbit.</p>
 <p>The dashboard ranks allocators by active ETH on mainnet today and by expected core ETH under pq-orbit. Thresholds use unrounded shares and include unlabelled ETH in the total.</p></details>
@@ -979,10 +979,8 @@ function renderScenario(){
  $('migrationNote').textContent='≈ '+pct(model.active/current.active,0)+' of stake migrates · '+migrated;
  $('batchNote').textContent=volume(model.batch.eth)+' ETH consolidated at Izar';
  $('batchHelp').dataset.help='Four validators with 2,048 ETH each can combine into one with 8,192 ETH. Choose the share of eligible ETH to consolidate, including stake outside the core.';
- for(const b of document.querySelectorAll('[data-batch]:not([data-batch="0"])')){
-  const plan=current.models[migration+'-'+b.dataset.batch+'-'+scenario+'-'+horizon].batch;
-  b.dataset.help=fmt(plan.sources)+' validators transfer '+volume(plan.eth)+' ETH. '+(b.dataset.batch==='50'?'Only whole balances that fit within each group\'s 50% limit count.':'This includes every whole transfer the model can fit within each group.');
- }
+ const plan=current.models[migration+'-100-'+scenario+'-'+horizon].batch;
+ document.querySelector('[data-batch="100"]').dataset.help=fmt(plan.sources)+' validators transfer '+volume(plan.eth)+' ETH. This includes every whole transfer the model can fit within each group.';
  $('migrationMethod').textContent='In this scenario, '+migrated+' of '+volume(current.active)+' ETH stays active. Mass consolidations change how that stake is distributed.';
  $('totalStake').textContent=volume(current.active)+' ETH before Izar';
  const parts=[['Core ('+fmt(current.coreSize)+' seats)',model.eth,'mint'],['Active outside core',model.active-model.eth,'ice'],['Exiting',exited,'exit']];
