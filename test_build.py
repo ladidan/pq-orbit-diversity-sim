@@ -436,7 +436,10 @@ class CoreTest(unittest.TestCase):
             self.assertIn("/blob/v1.7.5/configs/mainnet.yaml#L162-L164", save.call_args.args[1])
             self.assertIn("5,120 core validators", save.call_args.args[1])
             self.assertIn("How does a validator get into the core?", save.call_args.args[1])
-            self.assertIn("approve EL registration requests", save.call_args.args[1])
+            delays = save.call_args.args[1].split("Who may face delays?</h3>")[1].split("</ul>")[0]
+            self.assertIn("pass registration data to clients or custodians", delays)
+            self.assertIn("legal, regulatory or tax reviews", delays)
+            self.assertIn("Staking services and exchanges", delays)
             self.assertIn("control their withdrawal credentials", save.call_args.args[1])
             self.assertIn("1,024 validators outside the core", save.call_args.args[1])
             self.assertIn("Migration by Izar", save.call_args.args[1])

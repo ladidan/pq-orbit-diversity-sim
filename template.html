@@ -485,10 +485,10 @@ pq-orbit
 </ul>
 <h3>Who may face delays?</h3>
 <ul>
-<li>Operators waiting for clients or custodians to approve EL registration requests.</li>
-<li>Institutions that need to update signing policies or hardware security modules.</li>
-<li>Pools that rely on many independent operators to act in time.</li>
-<li>Providers processing thousands of registrations. Consolidation can reduce the number of new keys, but each source validator still needs a request.</li>
+<li>Non-custodial operators who generate leanXMSS keys and pass registration data to clients or custodians. Clients or custodians may need to upgrade their systems before they can sign and submit the requests.</li>
+<li>Institutional clients whose internal legal, regulatory or tax reviews may take weeks, even if their custodian already supports registration.</li>
+<li>Staking pools that rely on many independent operators to act in time.</li>
+<li>Staking services and exchanges that manage thousands of validators. Consolidating at Izar can reduce the number of new keys, but even in a batch, each source validator needs its own request.</li>
 </ul></details>
 <details name="methodology"><summary>How does a validator get into the core?</summary>
 <p>At Izar, the <a href="https://github.com/ethereum/consensus-specs/blob/v1.7.5/configs/mainnet.yaml#L162-L164">__CORE_SEATS__ core seats</a> go to eligible validators with the highest effective balances. A random draw breaks ties at the cutoff.</p>
