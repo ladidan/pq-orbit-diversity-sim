@@ -427,7 +427,7 @@ class CoreTest(unittest.TestCase):
             expected = {"snapshot"}
             for end in day["horizons"]:
                 self.assertGreater(end, day["date"])
-                expected.update(f"{cap}-{case}-{end}" for cap in ROUTES for case in build.CASES)
+                expected.update(f"{cap}-base-{end}" for cap in ROUTES)
             self.assertNotRegex(save.call_args.args[1], r"[\u2018\u2019]|&[lr]squo;")
             self.assertNotIn("Export CSV", save.call_args.args[1])
             self.assertIn(f"/blob/{build.EIP_REVISION}/EIPS/eip-8558.md", save.call_args.args[1])
@@ -446,6 +446,8 @@ class CoreTest(unittest.TestCase):
             self.assertIn("Who might migrate in time?", save.call_args.args[1])
             self.assertIn('data-migration="base" aria-pressed="true"', save.call_args.args[1])
             self.assertNotIn('data-migration="100"', save.call_args.args[1])
+            self.assertNotIn("data-case=", save.call_args.args[1])
+            self.assertIn("What happens before Izar?", save.call_args.args[1])
             self.assertNotIn("data-cap=", save.call_args.args[1])
             self.assertNotIn("data-start=", save.call_args.args[1])
             self.assertEqual(set(day["models"]), expected)
@@ -471,7 +473,7 @@ class CoreTest(unittest.TestCase):
                 remaining = day["horizons"][i+1:]
                 self.assertEqual(public["horizons"], remaining)
                 self.assertEqual(set(public["models"]), {"snapshot"} | {
-                    f"{cap}-{case}-{h}" for cap in ROUTES for case in build.CASES for h in remaining})
+                    f"{cap}-base-{h}" for cap in ROUTES for h in remaining})
 
 
 if __name__ == "__main__":

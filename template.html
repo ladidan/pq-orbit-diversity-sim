@@ -87,16 +87,6 @@ h2{font-size:1.25rem;font-weight:610}
 .choices button[aria-pressed=true],.choices button[aria-pressed=true]:hover{background:var(--select);border-color:var(--select);color:var(--on-select);font-weight:620}
 .lab .choices button{gap:6px;padding:8px 3px}
 .lab .choices button:before{width:11px;height:11px}
-.paceDetails{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px}
-.paceDetails summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.925rem;color:var(--secondary);list-style:none;cursor:pointer;min-height:32px}
-.paceDetails summary::-webkit-details-marker{display:none}
-.paceDetails summary:before{content:"";width:7px;height:7px;border:solid var(--ice);border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 6px 0 2px}
-.paceDetails[open] summary:before{transform:rotate(45deg) translateY(-2px)}
-.paceDetails strong{font-weight:550;color:var(--ice)}
-.paceDetails summary:hover strong{text-decoration:underline}
-#paceNote{margin-left:auto;font-size:.875rem}
-.paceDetails .pace{max-width:570px;margin:9px 0 3px}
-.paceDetails p{font-size:.9rem;color:var(--secondary);margin-top:8px}
 
 .lab .choices button{white-space:nowrap}
 .stake{padding:18px var(--pad) 0}
@@ -316,9 +306,8 @@ summary:hover,summary::marker{color:var(--ice)}
  #levels td{font-size:1.3rem}
  .pick{min-height:67px}
  .pick .meaning{font-size:.81rem;min-height:2.5em;display:grid;align-items:center;text-wrap:balance}
- .lab .migration,.lab .pace{grid-template-columns:.87fr .9fr 1.23fr}
+ .lab .migration{grid-template-columns:.87fr .9fr 1.23fr}
  .lab .batch{grid-template-columns:.9fr 1.2fr .9fr}
- #paceNote{width:100%;padding-left:22px}
  .solo dd{font-size:1.3rem}
  .duties{margin:1.5rem 0}
  .solo summary{font-size:.94rem}
@@ -402,15 +391,6 @@ pq-orbit
 <button data-batch="50" aria-pressed="false" data-help="Up to half of the eligible ETH is consolidated.">Up to 50%</button>
 <button data-batch="100" aria-pressed="false">100%</button>
 </div><div class="readout" id="batchNote"></div></div>
-<details class="paceDetails">
-<summary>Before Izar · <strong id="paceLabel">Recent pace</strong><span id="paceNote"></span></summary>
-<div class="choices pace" role="group" aria-label="Consolidation pace before Izar">
-<button data-case="none" aria-pressed="false" data-help="Keep today's balances until Izar. Validators can still consolidate at the fork.">None</button>
-<button data-case="base" aria-pressed="true">Recent</button>
-<button data-case="optimistic" aria-pressed="false">Maximum</button>
-</div>
-<p>Combining balances before Izar can help validators qualify for the core and reduce the number competing for orbit seats.</p>
-</details>
 <a class="jump" href="#thresholds">Compare with mainnet today <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18m-7-7 7 7 7-7"/></svg></a>
 </section>
 
@@ -498,11 +478,10 @@ pq-orbit
 <p>The model counts ETH that stays active after Izar. Validators can register an XMSS key and VRF root or consolidate into a registered validator. Registrations must be valid and finalized in time.</p>
 <p>The model uses separate rates for 40 allocators and a common rate for all other stake. After pre-fork consolidations, it selects whole validators across balance sizes. For one allocator, it takes the largest balances first.</p>
 <p id="migrationMethod"></p></details>
-<details name="methodology"><summary>How is the consolidation pace set?</summary>
+<details name="methodology"><summary>What happens before Izar?</summary>
+<p id="paceMethod"></p>
 <p id="forkMethod"></p>
-<p id="caseMethod"></p>
-<p id="churnMethod"></p>
-<p>Before Izar, the model consolidates only 0x01 source balances, up to 2,048 ETH per receiving validator. It divides daily capacity in proportion to eligible stake. The model groups validators by withdrawal address, operator and allocator.</p></details>
+<p>Total active stake stays constant. Only 0x01 validators can transfer stake, and each recipient can hold up to 2,048 ETH. Groups sharing a withdrawal address, operator and allocator get a share of daily capacity proportional to their eligible stake.</p></details>
 <details name="methodology"><summary>How do mass consolidations work?</summary>
 <p>Both 0x01 and 0x02 validators can receive stake at Izar. The model assumes each recipient registers its own PQ key first and chooses an 8,192 ETH limit.</p>
 <p>Three validators can transfer their balances to a fourth.<br><strong>4 × 2,048 ETH → 1 × 8,192 ETH</strong></p>
@@ -514,7 +493,7 @@ pq-orbit
 <p>The dashboard ranks allocators by active ETH on mainnet today and by expected core ETH under pq-orbit. Thresholds use unrounded shares and include unlabelled ETH in the total.</p></details>
 <details name="methodology"><summary>Data &amp; sources</summary><p id="provenance"></p>
 <p>Signature sizes · <a href="https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/izar/beacon-chain.md#L391">XMSS 2,264 bytes ↗</a> · <a href="https://github.com/ethereum/consensus-specs/blob/v1.7.5/specs/phase0/beacon-chain.md#custom-types">BLS 96 bytes ↗</a></p>
-<p><a href="https://eips.ethereum.org/EIPS/eip-8483">EIP-8483 registration ↗</a> · <a href="https://eips.ethereum.org/EIPS/eip-8061">EIP-8061 consolidation limits ↗</a> · <a href="https://ethereum.org/roadmap/glamsterdam/">Glamsterdam ↗</a></p><p id="quoteSource" hidden><a id="quoteLink">Coinbase ETH/USD ↗</a></p>
+<p><a href="https://eips.ethereum.org/EIPS/eip-8483">EIP-8483 registration ↗</a></p><p id="quoteSource" hidden><a id="quoteLink">Coinbase ETH/USD ↗</a></p>
 <p><a href="https://pintail.xyz/staking/treemap/data/dataset/README.md">Stakalytics data dictionary ↗</a> · <a href="https://eips.ethereum.org/EIPS/eip-8561">Draft EIP-8561 ↗</a> · <a href="https://github.com/ethereum/EIPs/blob/__EIP_REVISION__/EIPS/eip-8558.md">Draft EIP-8558 ↗</a> · <a href="https://github.com/ethereum/pm/blob/5aafd2eaa8931f26f14743bfee770b25185cc229/.github/ACDbot/artifacts/pqcl/2026-12-15_010/transcript_corrected.vtt#L3133-L3213">PQ-CL discussion ↗</a></p></details>
 </article></dialog>
 <div id="hint" role="tooltip" hidden></div>
@@ -586,7 +565,8 @@ let selected=-1, pinned=-1;
 let model, named, missing, groups, results, arcs;
 const role='allocator';
 const [horizon]=current.horizons;
-let scenario='base', migration='base', batch=0;
+let migration='base', batch=0;
+const projection=percent=>current.models[migration+'-'+percent+'-base-'+horizon];
 const divisor=m=>m.eth*m.tied;
 function thresholds(m){
  const list=m[role].filter(r=>r.id);
@@ -601,7 +581,7 @@ function thresholds(m){
  });
 }
 function compute(){
- model=current.models[horizon?migration+'-'+batch+'-'+scenario+'-'+horizon:'snapshot'];
+ model=horizon?projection(batch):current.models.snapshot;
  named=model[role].filter(r=>r.id);
  missing=model[role].find(r=>!r.id);
  results=thresholds(model);
@@ -863,30 +843,24 @@ window.addEventListener('scroll',hideHint);
 window.addEventListener('resize',hideHint);
 const volume=n=>n<100000?fmt(n):n<999500?fmt(n/1000)+'k':eth(n);
 $('cases').hidden=$('stake').hidden=!horizon;
-const {base,optimistic}=current.rates,win=current.window;
-const basePace='about '+fmt(win.sources/win.days)+' consolidations a day';
-const glamsterdam=dateText({time:win.glamsterdam});
-const allowance=(current.date<win.glamsterdam?fmt(optimistic)+' ETH a day before Glamsterdam ('+glamsterdam+'), then ':'')+fmt(win.postGloas)+' ETH a day';
+const win=current.window;
+$('paceMethod').textContent='Until Izar, the model assumes about '+fmt(win.sources/win.days)+' consolidations a day at '+win.sourceETH+' ETH each, based on the '+win.days+' days through '+dateText({time:win.end})+'.';
 if(horizon){
  const target=dateText({time:horizon});
  const month=new Date(horizon).toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
  $('horizon').textContent=horizon.endsWith('-15')?'Mid-'+month:target;
  $('capHelp').dataset.help='Before Izar, a validator can have up to 2,048 ETH of voting weight. Both 0x01 and 0x02 validators can opt into a limit of up to 8,192 ETH when registering for Izar.';
  $('forkMethod').textContent='Illustrative fork dates · Heze on '+dateText({time:win.heze})+' and Izar on '+target+'.';
- document.querySelector('[data-case="base"]').dataset.help='Continue at the recent pace of '+basePace+'.';
- document.querySelector('[data-case="optimistic"]').dataset.help='Use the full consolidation allowance of '+allowance+'.';
 }else $('forkMethod').textContent='The modelled fork date has passed. Only current balances are shown.';
 function renderScenario(){
  for(const b of document.querySelectorAll('.choices button')){
-  b.setAttribute('aria-pressed',String(b.dataset.case===scenario||b.dataset.migration===migration||+b.dataset.batch===batch));
+  b.setAttribute('aria-pressed',String(b.dataset.migration===migration||+b.dataset.batch===batch));
  }
  const migrated=volume(model.active)+' ETH', exited=current.active-model.active;
- $('paceLabel').textContent={none:'No consolidations',base:'Recent pace',optimistic:'Maximum pace'}[scenario];
- $('paceNote').textContent=volume(model.moved)+' ETH consolidated';
  $('migrationNote').textContent='≈ '+pct(model.active/current.active,0)+' of stake migrates · '+migrated;
  $('batchNote').textContent=volume(model.batch.eth)+' ETH consolidated at Izar';
  $('batchHelp').dataset.help='Four validators with 2,048 ETH each can combine into one with 8,192 ETH. Choose the share of eligible ETH to consolidate, including stake outside the core.';
- const plan=current.models[migration+'-100-'+scenario+'-'+horizon].batch;
+ const plan=projection(100).batch;
  document.querySelector('[data-batch="100"]').dataset.help=fmt(plan.sources)+' validators transfer '+volume(plan.eth)+' ETH. This includes every whole transfer the model can fit within each group.';
  $('migrationMethod').textContent='In this scenario, '+migrated+' of '+volume(current.active)+' ETH stays active. Mass consolidations change how that stake is distributed.';
  $('totalStake').textContent=volume(current.active)+' ETH before Izar';
@@ -928,14 +902,11 @@ function render(){
  $('stats').innerHTML=stats.map(([icon,label,value,unit,help,extra=''])=>'<button class="stat" data-help="'+safe(help)+'"><span class="row"><svg><use href="#'+icon+'"/></svg><span>'+label+'</span></span><span class="value">'+value+'<span class="unit">'+unit+'</span>'+extra+'</span></button>').join('');
  renderLevels();legend();
  $('tie').textContent=seatsAtCutoff+' at '+fmt(model.cutoff)+' ETH'+verb+(tied?' The chart averages shares across possible draws.':'');
- $('caseMethod').textContent='Recent · '+basePace+' ('+fmt(base)+' ETH at '+win.sourceETH+' ETH per validator). Based on '+fmt(win.sources)+' completed or pending consolidations over the '+win.days+' days through '+dateText({time:win.end})+'.';
- $('churnMethod').textContent='Maximum · '+allowance+'. The model assumes EIP-8061 takes effect at Glamsterdam and total active stake stays constant until Izar.';
  $('source').textContent='Epoch '+fmt(current.epoch)+' · '+dateText(current)+' · '+current.time.slice(11,16)+' UTC';
  $('provenance').textContent=$('source').textContent+' · '+fmt(current.validators)+' active validators · '+volume(current.active)+' ETH. Stakalytics release · '+dateText({time:current.generated})+' at '+current.generated.slice(11,16)+' UTC · '+current.commit.slice(0,10)+'.';
 }
 document.querySelectorAll('[data-migration]').forEach(b=>b.onclick=()=>{migration=b.dataset.migration;render()});
 document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>{batch=+b.dataset.batch;render()});
-document.querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>{scenario=b.dataset.case;render()});
 if(quote){
  $('quoteSource').hidden=false;
  $('quoteLink').href=quote.url;

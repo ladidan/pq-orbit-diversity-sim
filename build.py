@@ -501,7 +501,8 @@ def build(snapshot=None, checked=None):
     require((day["horizons"], day.get("rates"), day.get("window")) == rates(day["active"]), "Rebuild after updating projections")
     horizons = [h for h in day["horizons"] if h > day["date"]]
     routes = [f"{migration}-{batch}" for migration in MIGRATIONS for batch in BATCHES]
-    keys = ["snapshot"] + [f"{route}-{case}-{h}" for h in horizons for route in routes for case in CASES]
+    # Keep alternative paces in the saved aggregates for sensitivity checks only.
+    keys = ["snapshot"] + [f"{route}-base-{h}" for h in horizons for route in routes]
     require(day.get("coreSize") == SEATS, "Core size changed. Rebuild from a public release first")
     require(day.get("participationHash") == participation_hash(), "Rebuild after updating participation rates")
     public = {**day, "orbitSize": ORBIT_SEATS, "horizons": horizons, "models": {
