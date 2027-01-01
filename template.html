@@ -377,7 +377,7 @@ pq-orbit
 <div class="labTitle"><h2>Izar scenario · <span id="horizon"></span></h2>
 <button class="help" id="capHelp">Validator cap · up to 8,192 ETH</button></div>
 <div>
-<div class="field"><button class="help" data-help="Each scenario estimates how much stake each allocator migrates in time for Izar.">Migration by Izar</button>
+<div class="field"><button class="help" id="migrationHelp">Migration by Izar</button>
 <button id="assumptions" aria-haspopup="dialog">Assumptions</button></div>
 <div class="choices migration" role="group" aria-label="Migration by Izar">
 <button data-migration="stress" aria-pressed="false" data-help="Approval and signing delays cause many validators to miss the deadline.">Stress</button>
@@ -656,7 +656,7 @@ function drawRing(){
    c.strokeStyle=colors.spokes[1];c.lineWidth=1.8;c.stroke();c.restore();
   }
   const g=groups[focus], t=results[selected]?.count?results[selected]:null;
-  $('hub').innerHTML=g?'<small>'+safe(g.name)+'</small><strong class="small" style="color:var(--hub-color,'+g.color+')">'+volume(g.weight*model.eth)+'</strong><small>Core ETH</small>':
+  $('hub').innerHTML=g?'<small>'+safe(g.name)+'</small><strong class="small" style="color:var(--hub-color,'+g.color+')">'+volume(g.weight*model.eth)+' ETH</strong><small>'+pct(g.weight)+'</small>':
    t?'<small>'+safe(t.count<=2?t.members.map(short).join(' + '):'Top '+t.count)+'</small><strong class="small">'+volume(t.part*model.eth)+'</strong><small>Core ETH</small>':
    '<svg class="eth"><use href="#eth"/></svg><strong>'+eth(model.eth)+'</strong><small>Core ETH</small>';
  };
@@ -664,7 +664,7 @@ function drawRing(){
 const seatCount=n=>n>0&&n<1?'<1':fmt(n);
 function legend(){
  $('legend').innerHTML='<div class="label"><span>Allocator</span><span>Share</span></div>'+groups.map((g,i)=>
-  '<button aria-pressed="false" style="--c:'+g.color+'"><span class="key"><i class="dot"></i><span>'+safe(g.name)+'</span></span><b>'+pct(g.weight)+'</b></button>').join('');
+  '<button aria-pressed="false" style="--c:'+g.color+'"><span class="key"><i class="dot"></i><span>'+safe(g.name)+'</span></span><b>'+pct(g.weight,1)+'</b></button>').join('');
  const keys=[...$('legend').querySelectorAll('button')], draw=drawRing();
  function highlight(index){
   draw(index);
@@ -690,8 +690,8 @@ function legend(){
    const count=seatCount(prior);
    lines.push('No consolidations, full migration · '+count+(count==='1'||count==='<1'?' seat':' seats'));
   }
-  if(inferred)lines.push(pct(inferred/amount,1)+' of this stake is estimated.');
-  b.dataset.helpTitle=g.name;
+  if(inferred)lines.push(pct(inferred/amount)+' of this stake is estimated.');
+  b.dataset.helpTitle=g.name+' · '+pct(g.weight)+' of core ETH';
   b.dataset.help=lines.join('\n');
   b.onmouseenter=b.onfocus=()=>highlight(i);b.onmouseleave=b.onblur=()=>highlight(pinned);
   b.onclick=()=>toggle(i);
@@ -717,7 +717,7 @@ function compareBar(label,source,result){
  const segments=list.map((r,j)=>{
   const fraction=r.weight/divisor(source);
   const title=safe(short(r))+' · '+pct(fraction);
-  const inferred=r.inferred?' '+pct(r.inferred/r.weight,1)+' of this share is estimated.':'';
+  const inferred=r.inferred?' '+pct(r.inferred/r.weight)+' of this share is estimated.':'';
   const info=volume(fraction*source.eth)+' ETH of '+(source===mainnet?'active':'core')+' stake.'+inferred;
   const color=allocatorColor(r.id);
   return '<button aria-label="'+title+'" data-help-title="'+title+'" data-help="'+info+'" style="width:'+fraction*100+'%;--fill:'+color+';--n:'+j+'"></button>';
@@ -857,6 +857,7 @@ function renderScenario(){
   b.setAttribute('aria-pressed',String(b.dataset.migration===migration||+b.dataset.batch===batch));
  }
  const migrated=volume(model.active)+' ETH', exited=current.active-model.active;
+ $('migrationHelp').dataset.help='Each scenario estimates how much stake each allocator migrates in time for Izar. In this scenario, '+pct(model.active/current.active)+' of active stake migrates.';
  $('migrationNote').textContent='≈ '+pct(model.active/current.active,0)+' of stake migrates · '+migrated;
  $('batchNote').textContent=volume(model.batch.eth)+' ETH consolidated at Izar';
  $('batchHelp').dataset.help='Four validators with 2,048 ETH each can combine into one with 8,192 ETH. Choose the share of eligible ETH to consolidate, including stake outside the core.';
@@ -893,11 +894,12 @@ function render(){
  const estimate=quote?compactUsd(model.cutoff*quote.price)+' USD':'';
  const usd=estimate?'<span class="usd">≈ '+estimate+'</span>':'';
  const cutoffHelp=seatsAtCutoff+' at this balance'+verb+(estimate?' About '+estimate+' at the price on '+dateText(current)+'.':'');
+ const preShare=model.eth/current.active, postShare=model.eth/model.active;
  const stats=[
-  ['pie','Core share of pre-fork stake',pct(model.eth/current.active),'','The '+fmt(current.coreSize)+' core validators hold '+volume(model.eth)+' of the '+volume(current.active)+' ETH active before Izar.'],
-  ['layers','Core share of post-fork stake',pct(model.eth/model.active),'','Core validators hold '+volume(model.eth)+' of the '+volume(model.active)+' ETH still active after Izar. Voting thresholds use core ETH alone.'],
+  ['pie','Core share of pre-fork stake',pct(preShare,0),'','The '+fmt(current.coreSize)+' core validators hold '+pct(preShare)+' of pre-fork stake ('+volume(model.eth)+' of '+volume(current.active)+' ETH).'],
+  ['layers','Core share of post-fork stake',pct(postShare,0),'','Core validators hold '+pct(postShare)+' of the stake still active after Izar ('+volume(model.eth)+' of '+volume(model.active)+' ETH). Voting thresholds use core ETH alone.'],
   ['cut','Smallest core balance',fmt(model.cutoff),'ETH',cutoffHelp,usd],
-  ['people','Allocators in the core',named.length,'','Identified allocators account for '+pct(1-(missing?.weight||0)/divisor(model),1)+' of core ETH. Unattributed ETH still counts toward every threshold.']
+  ['people','Allocators in the core',named.length,'','Identified allocators account for '+pct(1-(missing?.weight||0)/divisor(model))+' of core ETH. Unattributed ETH still counts toward every threshold.']
  ];
  $('stats').innerHTML=stats.map(([icon,label,value,unit,help,extra=''])=>'<button class="stat" data-help="'+safe(help)+'"><span class="row"><svg><use href="#'+icon+'"/></svg><span>'+label+'</span></span><span class="value">'+value+'<span class="unit">'+unit+'</span>'+extra+'</span></button>').join('');
  renderLevels();legend();
